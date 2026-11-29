@@ -19,7 +19,7 @@ spec:
             claimName: photoframe-rs-config
       containers:
         - name: photoframe-rs
-          image: ghcr.io/fruitiex/photoframe-rs-server:main@sha256:4306f3c9be604a76122b20d81c0948bf935e702a1fedbf18b64ec3aaac5d36d1
+          image: ghcr.io/fruitiex/photoframe-rs-server:main@sha256:796e558dc240d96020a02adb51f47cf1e540124ad32ea51e20f046b9814a7dee
           resources:
             requests:
               memory: 80Mi
