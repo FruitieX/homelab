@@ -1,0 +1,99 @@
+# Static file server for the Urdsgjallar gaussian splat viewer (public, behind HTTP basic auth at the gateway).
+apiVersion: v1
+kind: Service
+metadata:
+  name: urds-splat
+spec:
+  selector:
+    app: urds-splat
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: urds-splat-nginx
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      root /usr/share/nginx/html;
+      index index.html;
+      sendfile on;
+      tcp_nopush on;
+      gzip on;
+      gzip_types text/html application/octet-stream;
+      gzip_min_length 1024;
+      location / {
+        try_files $uri $uri/ =404;
+        add_header Cache-Control "no-cache";
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: urds-splat
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: urds-splat
+  template:
+    metadata:
+      labels:
+        app: urds-splat
+    spec:
+      priorityClassName: homelab-apps
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: docker.io/nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: http
+          volumeMounts:
+            - name: pages
+              mountPath: /usr/share/nginx/html
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+              cpu: 500m
+      volumes:
+        - name: pages
+          persistentVolumeClaim:
+            claimName: urds-splat-nfs
+        - name: conf
+          configMap:
+            name: urds-splat-nginx
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

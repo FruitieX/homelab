@@ -1,0 +1,14 @@
+# HTTP basic auth at the gateway; the htpasswd (SHA) is in htpasswd.sops.yaml, the password in 1Password
+# (Agents vault, "urds splat viewer (basic auth)").
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: urds-splat-basic-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: urds-splat
+  basicAuth:
+    users:
+      name: urds-splat-htpasswd

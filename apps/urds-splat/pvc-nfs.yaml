@@ -1,0 +1,14 @@
+# The published viewer pages (each one self-contained HTML, ~250 MB). Filled with kubectl cp by the
+# splat project's publish script (kubectl cp), not by this repo.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: urds-splat-nfs
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: nfs-csi
+  resources:
+    requests:
+      storage: 4Gi

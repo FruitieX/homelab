@@ -38,5 +38,6 @@ resources:
   - rsfinity.yaml
   - pocket-id.yaml
   - vectorbound.yaml
+  - urds-splat.yaml
   - oriel-hub.yaml
 # - adb-mqtt.yaml
