@@ -30,7 +30,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: chores
-          image: ghcr.io/fruitiex/chores:65b190b3286a6a6b2e17a47fbb0e75620cbe439b@sha256:762994a23d68012d9e9f05ab7080d319f13328a187345fcc65fb11a3b5e21917
+          image: ghcr.io/fruitiex/chores:179033a3365842113a632b27df6a4f175dee4033@sha256:e2dd281ce20b9361c30a28445d3a510f04a24508c8c933e3ae50fe07feea7c36
           imagePullPolicy: Always
           env:
             - name: CHORES_ORIGIN
