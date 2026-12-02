@@ -29,7 +29,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: redoor
-          image: ghcr.io/esamattis/redoor:2.19.1@sha256:645979230750876ee769f2e08614b6558b2e79c8542b1c5e241c928382abe24a
+          image: ghcr.io/esamattis/redoor:2.19.2@sha256:bc304b8ae46aa3fa2cc7a9aecda2988399c4d42fdfab4440752d733a845291c2
           ports:
             - name: http
               containerPort: 7666
