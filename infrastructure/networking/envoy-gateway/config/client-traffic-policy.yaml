@@ -15,6 +15,13 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: private
+  tls:
+    # Hybrid post-quantum key exchange first; the classical curves are for
+    # clients without it. Setting this replaces the Envoy defaults.
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
   headers:
     earlyRequestHeaders:
       remove:
@@ -34,6 +41,13 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: public
+  tls:
+    # Hybrid post-quantum key exchange first; the classical curves are for
+    # clients without it. Setting this replaces the Envoy defaults.
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
   headers:
     earlyRequestHeaders:
       remove:

@@ -95,6 +95,11 @@ spec:
   tls:
     alpnProtocols:
       - http/1.1
+    # Same list as infrastructure/networking/envoy-gateway/config/client-traffic-policy.yaml.
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
   headers:
     earlyRequestHeaders:
       remove:
