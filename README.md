@@ -27,7 +27,7 @@ To follow this guide, you need the following:
 - The [nix package manager](https://nixos.org/download.html).
 - [A fork of this repo](https://github.com/FruitieX/homelab/fork).
 - A GitHub personal access token with repo permissions. This is needed by Flux to read your (possibly private) repo and push some initial manifests. See the GitHub documentation on [creating a personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token).
-- A GPG key for encrypting & decrypting secrets with Mozilla SOPS. Follow [this guide](https://fluxcd.io/flux/guides/mozilla-sops/#generate-a-gpg-key) until `Store the key fingerprint as an environment variable`.
+- A post-quantum [age](https://github.com/FiloSottile/age) key (age 1.3 or newer) for encrypting & decrypting secrets with SOPS. Create one with `age-keygen -pq -o homelab.agekey`, keep it out of Git, and replace the recipient in `.sops.yaml` with its public key.
 - NFS mounts on a NAS if any of your workloads need persistent storage.
 - A domain name if you want to provide access to certain cluster services from outside your home network.
 
@@ -86,8 +86,8 @@ To follow this guide, you need the following:
   # Write down your GitHub username here
   export GITHUB_USER="XXXXXXXXXX"
 
-  # Paste your GPG key fingerprint from the prerequisites here
-  export SOPS_PGP_FP="XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+  # Path to the age key from the prerequisites
+  export SOPS_AGE_KEY_FILE="/path/to/homelab.agekey"
 
   export NIXPKGS_ALLOW_UNFREE=1
 
@@ -167,12 +167,11 @@ To follow this guide, you need the following:
 # Create flux-system namespace or below command will fail
 kubectl create namespace flux-system
 
-# Export the public and private keypair from your local GPG keyring and
-# create a Kubernetes secret named sops-gpg in the flux-system namespace
-gpg --export-secret-keys --armor "${SOPS_PGP_FP}" |
+# Create a Kubernetes secret from the age key. It is named sops-gpg for
+# historical reasons; Flux reads every key in it that ends in .agekey
 kubectl create secret generic sops-gpg \
 --namespace=flux-system \
---from-file=sops.asc=/dev/stdin
+--from-file=homelab-pq.agekey="${SOPS_AGE_KEY_FILE}"
 
 # Inject cluster secrets to circumvent dependency issue
 sops --decrypt clusters/homelab/cluster-secrets.yaml | kubectl apply -f -
