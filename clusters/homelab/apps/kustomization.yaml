@@ -7,7 +7,6 @@ resources:
   - tsdb.yaml
   - telegraf.yaml
   - add-bot.yaml
-  - redoor.yaml
   - homectl.yaml
   - littlecupboard.yaml
   - littlewardrobe.yaml
