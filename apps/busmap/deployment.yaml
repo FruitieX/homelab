@@ -26,7 +26,7 @@ spec:
         runAsGroup: 101
       containers:
         - name: busmap
-          image: ghcr.io/fruitiex/busmap:main@sha256:3a716519c91254ab5fdfdf786e45646144308433f3c0cfef3847415a9cd19979
+          image: ghcr.io/fruitiex/busmap:main@sha256:32194b2f5caa78568b6f48410ec12be85dbd2aa686dad8ea7fc2bac907e0fb26
           imagePullPolicy: Always
           ports:
             - name: http
