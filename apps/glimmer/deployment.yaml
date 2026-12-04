@@ -53,6 +53,9 @@ spec:
               value: mqtt
             - name: GLIMMER_MQTT_PORT
               value: "1883"
+            # Gemini API; the endpoint and key are in glimmer-env.
+            - name: GLIMMER_AI_MODEL
+              value: gemini-4-neon
           envFrom:
             - secretRef:
                 name: glimmer-env
