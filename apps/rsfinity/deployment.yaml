@@ -25,7 +25,7 @@ spec:
         runAsGroup: 101
       containers:
         - name: rsfinity
-          image: ghcr.io/fruitiex/rsfinity:main@sha256:6c3a11b0106a27598096817e230ecdc40e9b69cd5601aa1c3b365b0ee12f8e01
+          image: ghcr.io/fruitiex/rsfinity:main@sha256:a2bc974ee0473d223092a9f6672995888f35c44fca8a9f35ef689de4d3d186a2
           imagePullPolicy: Always
           ports:
             - name: http
