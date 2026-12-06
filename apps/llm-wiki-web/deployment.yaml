@@ -31,7 +31,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: llm-wiki-web
-          image: ghcr.io/fruitiex/llm-wiki-web:756722630e3cd0582d45e1a4024d546cad81ee24@sha256:665a13904546c99bca4860167d297ac18e0fcc2e9cdf075c364c0d7f0fcf6c66
+          image: ghcr.io/fruitiex/llm-wiki-web:0eea59d42da599455a8995638030e44c94efccb4@sha256:5c0307e30d279ae9b889854e2ee38cd7cb699a2a89033a4382f5ba6a32bfeedb
           imagePullPolicy: Always
           env:
             - name: LLM_WIKI_ORIGIN
