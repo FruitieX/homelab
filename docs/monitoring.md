@@ -335,7 +335,7 @@ ORDER BY device_id, time DESC;
   - A device stopped reporting: a BLE sensor silent for 1 h (normal gaps stayed under 20 min) or the fridge/freezer
     plug for 15 min (they report every ~16 s). The car sensor is skipped because it leaves with the car, and the rule
     stays quiet while every source is silent, which "No home sensor data" already covers.
-  - Battery low: BLE sensors below 20% (24 h mean, smoothing cold dips) and Zigbee devices below 15%.
+  - Battery low: BLE sensors (24 h mean, smoothing cold dips) and Zigbee devices at or below 3%.
   - Filament storage is getting damp (12 h mean): dryboxes above 30% (they sat at 20–23%), AMS units above 38%
     (29–33%), and the filament dryer box above 45% (35–47%, open to room air). Its advice text travels in a label.
   - Fridge or freezer plug is off: Telegraf stores each Tuya plug's on/off state as field `on`, because the generic
