@@ -338,6 +338,11 @@ ORDER BY device_id, time DESC;
   - Battery low: BLE sensors (24 h mean, smoothing cold dips) and Zigbee devices at or below 3%.
   - Filament storage is getting damp (12 h mean): dryboxes above 30% (they sat at 20–23%), AMS units above 38%
     (29–33%), and the filament dryer box above 45% (35–47%, open to room air). Its advice text travels in a label.
+  - Car heater is drawing no power: the plug has reported on for 3 minutes, plus a minute's `for`, with every power
+    reading under 20 W (`raw_19` < 200): the cable is not plugged into the car. Runs drew a steady 1150–1750 W
+    with no thermostat pauses, and the plug's draw lags switching on by about 30 s. Backtested on the plug's data
+    since November 2026, it fired only for the two unplugged runs. The message adds the latest
+    reading of the sensor inside the car.
   - Fridge or freezer plug is off: Telegraf stores each Tuya plug's on/off state as field `on`, because the generic
     JSON consumer drops booleans and the freezer draws 0 W whenever its compressor rests.
   - Frost tonight (`notify=reminder`): only the first frost after a frost-free week, from `fmi_forecast` and FMI's
