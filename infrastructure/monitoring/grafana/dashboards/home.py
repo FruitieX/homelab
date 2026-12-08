@@ -491,6 +491,28 @@ SELECT device, kind, battery, seen, extract(epoch FROM now() - seen) / 3600 AS h
 FROM (SELECT * FROM ble UNION ALL SELECT * FROM zigbee) b'''
 
 
+LOW_BATTERY = 3  # matches the "Battery low" alert in grafana-alerting.sops.yaml
+# The BLE sensors the alert checks: all but the patio display.
+BATTERY_BLE = {k: v for k, v in ALL_BLE.items() if k != "A4C138FD13EF"}
+
+
+def low_batteries():
+    """Count of devices at or below LOW_BATTERY, as the alert sees them: BLE sensors by their 24 h mean
+    (smoothing cold dips), Zigbee devices by their last report in 3 days."""
+    return f'''
+SELECT count(*) AS "Value" FROM (
+  SELECT avg(batt) AS level
+  FROM mqtt_consumer
+  WHERE device_id IN {in_list(BATTERY_BLE)} AND batt IS NOT NULL AND time > now() - interval '24 hours'
+  GROUP BY device_id
+  UNION ALL
+  (SELECT DISTINCT ON (device_id) battery
+   FROM mqtt_consumer
+   WHERE integration_id = 'zigbee2mqtt' AND battery IS NOT NULL AND time > now() - interval '3 days'
+   ORDER BY device_id, time DESC)) l
+WHERE level <= {LOW_BATTERY}'''
+
+
 def devices_dashboard():
     d = Dashboard("home-devices", "Home · Devices", folder="Home", tags=["home"], time="now-7d", refresh="5m",
                   description="Batteries, radio links and silent sensors.")
@@ -516,9 +538,10 @@ def devices_dashboard():
                     by_name("device", displayName="Device"),
                     by_name("kind", displayName="Type"),
                 ], transformations=[organize(order=["device", "kind", "battery", "seen", "hours"])]), 14, 16)
-    d.add(stat("Below 20 %", [tsdb(f"SELECT count(*) AS battery FROM ({batteries()}) b WHERE battery < 20",
-                                   fmt="table")],
-               graph=False, thr=thresholds(GOOD, (1, WARN)), nulls="0", desc="Devices to swap batteries in soon."), 5, 4)
+    d.add(stat(f"At or below {LOW_BATTERY} %", [tsdb(low_batteries(), fmt="table")],
+               graph=False, thr=thresholds(GOOD, (1, WARN)), nulls="0",
+               desc="Devices to swap batteries in soon, by the same rule as the Battery low alert "
+                    "(BLE sensors by their 24 h mean)."), 5, 4)
     d.add(stat("Silent for 24 h+", [tsdb(f"SELECT count(*) AS hours FROM ({batteries()}) b WHERE hours > 24",
                                          fmt="table")],
                graph=False, thr=thresholds(GOOD, (1, BAD)), nulls="0",
@@ -556,13 +579,5 @@ def overview_house(d):
                unit="celsius", decimals=1, graph=False, thr=thresholds(SLOTS[0], (19, GOOD), (25, WARN))), 3, 4)
     d.add(stat("Freezer", [tsdb(ble_now("tempc", {"D43535302778": "Freezer"}))],
                unit="celsius", decimals=1, graph=False, thr=thresholds(GOOD, (-15, WARN), (-10, BAD))), 3, 4)
-    d.add(stat("Low batteries", [tsdb(f'''
-SELECT count(*) AS "Value" FROM (
-  SELECT DISTINCT ON (device_id) coalesce(batt, battery) AS level
-  FROM mqtt_consumer
-  WHERE time > now() - interval '3 days'
-    AND ((batt IS NOT NULL AND device_id IN {in_list(ALL_BLE)})
-         OR (battery IS NOT NULL AND integration_id = 'zigbee2mqtt'))
-  ORDER BY device_id, time DESC) l
-WHERE level < 20''', fmt="table")], graph=False,
+    d.add(stat("Low batteries", [tsdb(low_batteries(), fmt="table")], graph=False,
                thr=thresholds(GOOD, (1, WARN)), nulls="0", links=[{"title": "Devices", "url": "/d/home-devices"}]), 3, 4)

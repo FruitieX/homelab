@@ -574,7 +574,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "SELECT count(*) AS \"Value\" FROM (\n  SELECT DISTINCT ON (device_id) coalesce(batt, battery) AS level\n  FROM mqtt_consumer\n  WHERE time > now() - interval '3 days'\n    AND ((batt IS NOT NULL AND device_id IN ('D7353530665A', 'D63534385106', 'D83535301C43', 'C76A05062842', 'D7353530520F', 'D83431306571', 'CE2A82463674', 'D83534387029', 'D9353438450D', 'D4343037362D', 'C76A03460A73', 'C76A0246647E', 'A4C138FD13EF', 'C76A0306280B', 'D43535302778', 'CE2A83062A34', 'C76A00462055', 'C76A05065C4E', 'CE2A82463295', 'D9343130222A', 'CE2A8486490B'))\n         OR (battery IS NOT NULL AND integration_id = 'zigbee2mqtt'))\n  ORDER BY device_id, time DESC) l\nWHERE level < 20",
+     "rawSql": "SELECT count(*) AS \"Value\" FROM (\n  SELECT avg(batt) AS level\n  FROM mqtt_consumer\n  WHERE device_id IN ('D7353530665A', 'D63534385106', 'D83535301C43', 'C76A05062842', 'D7353530520F', 'D83431306571', 'CE2A82463674', 'D83534387029', 'D9353438450D', 'D4343037362D', 'C76A03460A73', 'C76A0246647E', 'C76A0306280B', 'D43535302778', 'CE2A83062A34', 'C76A00462055', 'C76A05065C4E', 'CE2A82463295', 'D9343130222A', 'CE2A8486490B') AND batt IS NOT NULL AND time > now() - interval '24 hours'\n  GROUP BY device_id\n  UNION ALL\n  (SELECT DISTINCT ON (device_id) battery\n   FROM mqtt_consumer\n   WHERE integration_id = 'zigbee2mqtt' AND battery IS NOT NULL AND time > now() - interval '3 days'\n   ORDER BY device_id, time DESC)) l\nWHERE level <= 3",
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",

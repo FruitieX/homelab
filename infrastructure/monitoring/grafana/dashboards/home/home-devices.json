@@ -378,14 +378,14 @@
   },
   {
    "type": "stat",
-   "title": "Below 20 %",
+   "title": "At or below 3 %",
    "targets": [
     {
      "datasource": {
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "SELECT count(*) AS battery FROM (\nWITH ble AS (\n  SELECT DISTINCT ON (device_id) place AS device, 'SwitchBot (BLE)' AS kind, batt AS battery, time AS seen\n  FROM mqtt_consumer JOIN (VALUES ('D7353530665A', 'Living room'), ('D63534385106', 'Office'), ('D83535301C43', 'Upstairs office'), ('C76A05062842', 'Bedroom'), ('D7353530520F', 'Second bedroom'), ('D83431306571', 'Upstairs bathroom'), ('CE2A82463674', 'Downstairs bathroom'), ('D83534387029', 'Front yard'), ('D9353438450D', 'Backyard'), ('D4343037362D', 'Patio'), ('C76A03460A73', 'Storage'), ('C76A0246647E', 'Car'), ('A4C138FD13EF', 'Patio display'), ('C76A0306280B', 'Fridge'), ('D43535302778', 'Freezer'), ('CE2A83062A34', 'Filament dryer'), ('C76A00462055', 'AMS 1'), ('C76A05065C4E', 'AMS 2'), ('CE2A82463295', 'Drybox 1'), ('D9343130222A', 'Drybox 2'), ('CE2A8486490B', 'Drybox 3')) AS n (device_id, place) USING (device_id)\n  WHERE time > now() - interval '14 days' AND device_id IN ('D7353530665A', 'D63534385106', 'D83535301C43', 'C76A05062842', 'D7353530520F', 'D83431306571', 'CE2A82463674', 'D83534387029', 'D9353438450D', 'D4343037362D', 'C76A03460A73', 'C76A0246647E', 'A4C138FD13EF', 'C76A0306280B', 'D43535302778', 'CE2A83062A34', 'C76A00462055', 'C76A05065C4E', 'CE2A82463295', 'D9343130222A', 'CE2A8486490B') AND batt IS NOT NULL\n  ORDER BY device_id, time DESC),\nzigbee AS (\n  SELECT DISTINCT ON (device_id) device_id AS device, 'Zigbee' AS kind, battery, time AS seen\n  FROM mqtt_consumer\n  WHERE time > now() - interval '14 days' AND integration_id = 'zigbee2mqtt' AND battery IS NOT NULL\n  ORDER BY device_id, time DESC)\nSELECT device, kind, battery, seen, extract(epoch FROM now() - seen) / 3600 AS hours\nFROM (SELECT * FROM ble UNION ALL SELECT * FROM zigbee) b) b WHERE battery < 20",
+     "rawSql": "SELECT count(*) AS \"Value\" FROM (\n  SELECT avg(batt) AS level\n  FROM mqtt_consumer\n  WHERE device_id IN ('D7353530665A', 'D63534385106', 'D83535301C43', 'C76A05062842', 'D7353530520F', 'D83431306571', 'CE2A82463674', 'D83534387029', 'D9353438450D', 'D4343037362D', 'C76A03460A73', 'C76A0246647E', 'C76A0306280B', 'D43535302778', 'CE2A83062A34', 'C76A00462055', 'C76A05065C4E', 'CE2A82463295', 'D9343130222A', 'CE2A8486490B') AND batt IS NOT NULL AND time > now() - interval '24 hours'\n  GROUP BY device_id\n  UNION ALL\n  (SELECT DISTINCT ON (device_id) battery\n   FROM mqtt_consumer\n   WHERE integration_id = 'zigbee2mqtt' AND battery IS NOT NULL AND time > now() - interval '3 days'\n   ORDER BY device_id, time DESC)) l\nWHERE level <= 3",
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
@@ -435,7 +435,7 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "description": "Devices to swap batteries in soon.",
+   "description": "Devices to swap batteries in soon, by the same rule as the Battery low alert (BLE sensors by their 24 h mean).",
    "id": 5,
    "gridPos": {
     "h": 4,
