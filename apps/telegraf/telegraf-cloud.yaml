@@ -352,7 +352,7 @@ data:
       namepass = ["nibe"]
       [[processors.strings.replace]]
         tag = "name"
-        old = "­"
+        old = "\u00AD"
         new = ""
 
     # TimescaleDB (tsdb, docs/monitoring.md). Re-sent points (FMI, Fingrid)
