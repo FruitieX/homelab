@@ -157,6 +157,14 @@
       "automerge": false
     },
     {
+      "description": "CloudNativePG PostgreSQL images are tagged <major>.<minor>-<build timestamp>-<flavour>-<distro>, which docker versioning can't compare, so they were never updated. Compare PostgreSQL version and build, keeping flavour and distro. Database images: review before rollout",
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/postgresql"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<patch>\\d{12})-(?<compatibility>[a-z]+-[a-z]+)$",
+      "automerge": false
+    },
+    {
       "description": "TimescaleDB and the tsdb image's PostgreSQL base hold the house history: review before rollout",
       "matchFileNames": [
         "images/postgresql-timescaledb/**"
@@ -209,6 +217,17 @@
       "matchStrings": [
         "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\nARG [A-Z_]+=(?<currentValue>\\S+)"
       ]
+    },
+    {
+      "description": "PostgreSQL images of CloudNativePG Clusters (imageName:, which the kubernetes manager doesn't read)",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^apps/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "imageName:\\s*(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "flux": {
