@@ -20,71 +20,74 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Update image digest
+      - name: Update image digest and push
         env:
           IMAGE: ${{ github.event.client_payload.image }}
           DIGEST: ${{ github.event.client_payload.digest }}
           REVISION: ${{ github.event.client_payload.revision }}
         run: |
-          # Normalize image name to lowercase (GHCR is case-insensitive,
-          # but github.repository preserves casing)
-          IMAGE="${IMAGE,,}"
+          # Applies the update to the working tree; returns 1 when there is
+          # nothing to deploy.
+          apply_update() {
+            # Normalize image name to lowercase (GHCR is case-insensitive,
+            # but github.repository preserves casing)
+            IMAGE="${IMAGE,,}"
 
-          # Validate inputs
-          if [[ -z "$IMAGE" || -z "$DIGEST" ]]; then
-            echo "::error::Missing required payload fields: image and digest"
-            exit 1
-          fi
-
-          if [[ ! "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            echo "::error::Invalid digest format: $DIGEST"
-            exit 1
-          fi
-
-          # Find files containing this image reference
-          if [[ "$IMAGE" == ghcr.io/fruitiex/littlecupboard ]]; then
-            if [[ ! "$REVISION" =~ ^[a-f0-9]{40}$ ]]; then
-              echo '::error::LittleCupboard requires the tested source revision.'
+            # Validate inputs
+            if [[ -z "$IMAGE" || -z "$DIGEST" ]]; then
+              echo "::error::Missing required payload fields: image and digest"
               exit 1
             fi
-            # Update only the live image, preserving historical README digests.
-            FILES=apps/littlecupboard/deployment.yaml
-          else
-            FILES=$(grep -rl "$IMAGE" apps/ || true)
-          fi
 
-          if [[ -z "$FILES" ]]; then
-            echo "::error::No files found matching image: $IMAGE"
-            exit 1
-          fi
-
-          # Skip apps that clusters/homelab/apps does not deploy (commented out
-          # or unlisted) or that are scaled to zero, so their manifests don't churn.
-          DEPLOYED=$(sed -n 's|^  - \(.*\.yaml\)$|clusters/homelab/apps/\1|p' clusters/homelab/apps/kustomization.yaml \
-            | xargs grep -h '^  path: ./apps/' | sed 's|^  path: ./||')
-          KEEP=""
-          for file in $FILES; do
-            if grep -qx "$(cut -d/ -f1-2 <<<"$file")" <<<"$DEPLOYED" \
-              && ! grep -qE '^  replicas: 0([^0-9]|$)' "$file"; then
-              KEEP="$KEEP $file"
-            else
-              echo "Skipping $file: its app is not deployed"
+            if [[ ! "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+              echo "::error::Invalid digest format: $DIGEST"
+              exit 1
             fi
-          done
-          FILES="${KEEP# }"
-          if [[ -z "$FILES" ]]; then
-            echo "::notice::$IMAGE is only used by apps that are not deployed"
-            exit 0
-          fi
 
-          echo "Updating $IMAGE to $DIGEST in:"
-          echo "$FILES"
-
-          # Replace the digest (or add one if missing) for this image
-          # Handles both "image:tag@sha256:..." and "image:tag" (no digest) formats
-          for file in $FILES; do
+            # Find files containing this image reference
             if [[ "$IMAGE" == ghcr.io/fruitiex/littlecupboard ]]; then
-              python3 - "$file" "$IMAGE" "$REVISION" "$DIGEST" <<PY_IMAGE
+              if [[ ! "$REVISION" =~ ^[a-f0-9]{40}$ ]]; then
+                echo '::error::LittleCupboard requires the tested source revision.'
+                exit 1
+              fi
+              # Update only the live image, preserving historical README digests.
+              FILES=apps/littlecupboard/deployment.yaml
+            else
+              FILES=$(grep -rl "$IMAGE" apps/ || true)
+            fi
+
+            if [[ -z "$FILES" ]]; then
+              echo "::error::No files found matching image: $IMAGE"
+              exit 1
+            fi
+
+            # Skip apps that clusters/homelab/apps does not deploy (commented out
+            # or unlisted) or that are scaled to zero, so their manifests don't churn.
+            DEPLOYED=$(sed -n 's|^  - \(.*\.yaml\)$|clusters/homelab/apps/\1|p' clusters/homelab/apps/kustomization.yaml \
+              | xargs grep -h '^  path: ./apps/' | sed 's|^  path: ./||')
+            KEEP=""
+            for file in $FILES; do
+              if grep -qx "$(cut -d/ -f1-2 <<<"$file")" <<<"$DEPLOYED" \
+                && ! grep -qE '^  replicas: 0([^0-9]|$)' "$file"; then
+                KEEP="$KEEP $file"
+              else
+                echo "Skipping $file: its app is not deployed"
+              fi
+            done
+            FILES="${KEEP# }"
+            if [[ -z "$FILES" ]]; then
+              echo "::notice::$IMAGE is only used by apps that are not deployed"
+              return 1
+            fi
+
+            echo "Updating $IMAGE to $DIGEST in:"
+            echo "$FILES"
+
+            # Replace the digest (or add one if missing) for this image
+            # Handles both "image:tag@sha256:..." and "image:tag" (no digest) formats
+            for file in $FILES; do
+              if [[ "$IMAGE" == ghcr.io/fruitiex/littlecupboard ]]; then
+                python3 - "$file" "$IMAGE" "$REVISION" "$DIGEST" <<PY_IMAGE
           import re, sys
           from pathlib import Path
           path = Path(sys.argv[1])
@@ -98,37 +101,36 @@ jobs:
               raise SystemExit("Expected exactly one LittleCupboard image reference")
           path.write_text(text)
           PY_IMAGE
-              continue
-            fi
-            # Escape dots and slashes in image name for sed
-            ESCAPED_IMAGE=$(echo "$IMAGE" | sed 's/[.\/]/\\&/g')
-            # Images tagged with a commit SHA get the new source revision as tag
-            if [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]; then
-              sed -i -E "s|(${ESCAPED_IMAGE}):[a-f0-9]{40}(@sha256:[a-f0-9]+)?|\1:${REVISION}@${DIGEST}|g" "$file"
-            fi
-            sed -i -E "s|(${ESCAPED_IMAGE}:[a-zA-Z0-9._-]+)(@sha256:[a-f0-9]+)?|\1@${DIGEST}|g" "$file"
-          done
+                continue
+              fi
+              # Escape dots and slashes in image name for sed
+              ESCAPED_IMAGE=$(echo "$IMAGE" | sed 's/[.\/]/\\&/g')
+              # Images tagged with a commit SHA get the new source revision as tag
+              if [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]; then
+                sed -i -E "s|(${ESCAPED_IMAGE}):[a-f0-9]{40}(@sha256:[a-f0-9]+)?|\1:${REVISION}@${DIGEST}|g" "$file"
+              fi
+              sed -i -E "s|(${ESCAPED_IMAGE}:[a-zA-Z0-9._-]+)(@sha256:[a-f0-9]+)?|\1@${DIGEST}|g" "$file"
+            done
+          }
 
-      - name: Commit and push
-        env:
-          IMAGE: ${{ github.event.client_payload.image }}
-          DIGEST: ${{ github.event.client_payload.digest }}
-        run: |
-          IMAGE="${IMAGE,,}"
-          SHORT_IMAGE="${IMAGE##*/}"
+          IMAGE_LC="${IMAGE,,}"
+          SHORT_IMAGE="${IMAGE_LC##*/}"
           SHORT_DIGEST="${DIGEST:7:12}"
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet && echo "No changes to commit" && exit 0
-          git commit -m "chore: update ${SHORT_IMAGE} to ${SHORT_DIGEST}"
 
-          # Someone else may have pushed in the meantime, rebase and retry
-          for attempt in 1 2 3 4 5; do
-            git push && exit 0
+          # Another run may push in the meantime (even one for the same image,
+          # which conflicts on the same line), so each retry starts again from
+          # the latest main and re-applies the update instead of rebasing.
+          for attempt in 1 2 3 4 5 6; do
+            git fetch --quiet origin main
+            git reset --quiet --hard origin/main
+            apply_update || exit 0
+            git add -A
+            git diff --cached --quiet && echo "No changes to commit" && exit 0
+            git commit --quiet -m "chore: update ${SHORT_IMAGE} to ${SHORT_DIGEST}"
+            git push origin HEAD:main && exit 0
             sleep $((attempt * 5))
-            git pull --rebase
           done
           echo "::error::Could not push image update"
           exit 1
