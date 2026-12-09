@@ -23,7 +23,9 @@ data:
         automountServiceAccountToken: false
         initContainers:
           # Single-user Nix store for the runner user (uid 1001). The two
-          # root-only database lock files are recreated by Nix.
+          # root-only database lock files are recreated by Nix. Also copies
+          # libatomic.so.1, which the runner image (Ubuntu) lacks but the
+          # prebuilt Node.js of actions/setup-node needs (LD_LIBRARY_PATH below).
           - name: init-nix
             image: docker.io/nixos/nix:2.36.0@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470
             command:
@@ -31,7 +33,9 @@ data:
               - -c
               - >-
                 tar -C /nix --exclude=var/nix/db/big-lock
-                --exclude=var/nix/db/reserved -cf - store var | tar -C /nix-copy -xf -
+                --exclude=var/nix/db/reserved -cf - store var | tar -C /nix-copy -xf - &&
+                mkdir -p /nix-copy/compat-lib &&
+                cp -L "$(find /nix/store -name libatomic.so.1 | head -n 1)" /nix-copy/compat-lib/
             securityContext:
               runAsNonRoot: true
               runAsUser: 1001
@@ -94,6 +98,8 @@ data:
                   sandbox = false
                   max-jobs = 2
                   cores = 4
+              - name: LD_LIBRARY_PATH
+                value: /nix/compat-lib
               - name: DOCKER_HOST
                 value: unix:///var/run/docker.sock
               - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
