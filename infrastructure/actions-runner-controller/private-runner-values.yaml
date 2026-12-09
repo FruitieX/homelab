@@ -12,6 +12,9 @@ kind: ConfigMap
 metadata:
   name: private-runner-values
   namespace: arc-runners-private
+  labels:
+    # Upgrade the HelmReleases that read this when it changes.
+    reconcile.fluxcd.io/watch: Enabled
 data:
   values.yaml: |
     githubConfigSecret: github-actions-runner
