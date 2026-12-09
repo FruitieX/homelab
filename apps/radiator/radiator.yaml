@@ -2263,7 +2263,7 @@ spec:
       priorityClassName: homelab-home
       containers:
         - name: postgres
-          image: postgres:18@sha256:32f5fdbf4d27ebe0d4552313126a593400f40b21bff207e43617b2305838bce3
+          image: postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
           imagePullPolicy: IfNotPresent
           ports:
             - name: postgres
@@ -2281,11 +2281,19 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: POSTGRES_DB
               value: radiatordb
+            # One directory per major version: a new major starts empty and
+            # restores the dump in initdb/ on first start (the image's init
+            # scripts only run on an empty PGDATA). The previous major's
+            # directory stays until the new one is verified.
             - name: PGDATA
-              value: /var/lib/postgresql/data/pgdata
+              value: /var/lib/postgresql/data/pgdata19
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
+            - name: postgres-data
+              mountPath: /docker-entrypoint-initdb.d
+              subPath: initdb
+              readOnly: true
           readinessProbe:
             exec:
               command:
