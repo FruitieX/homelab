@@ -8,3 +8,6 @@ resources:
   - runner-release.yaml
   - steady-github-actions-runner-secret.yaml
   - steady-runner-release.yaml
+  - private-github-actions-runner-secret.yaml
+  - private-runner-values.yaml
+  - private-runner-releases.yaml

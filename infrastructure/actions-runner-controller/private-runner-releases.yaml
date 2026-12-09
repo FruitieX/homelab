@@ -1,0 +1,156 @@
+# Scale sets for private repositories (one per repository: personal accounts
+# have no account-wide runner scope). They share the pod template and settings
+# in private-runner-values.yaml and the github-actions-runner secret in
+# arc-runners-private, whose token must cover every repository listed here.
+# To add a repository, copy one HelmRelease, change its name, URL and label,
+# and give the token access to the repository (README.md). Remove a
+# repository's scale set before it is made public.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: stretch-runners
+  namespace: arc-runners-private
+spec:
+  interval: 30m
+  timeout: 10m
+  dependsOn:
+    - name: actions-runner-controller
+      namespace: arc-systems
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      version: 0.15.1
+      sourceRef:
+        kind: HelmRepository
+        name: actions-runner-controller
+        namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: private-runner-values
+      valuesKey: values.yaml
+  values:
+    githubConfigUrl: https://github.com/FruitieX/stretch
+    # Workflows use: runs-on: homelab-stretch
+    runnerScaleSetName: homelab-stretch
+    scaleSetLabels: [homelab-stretch]
+    maxRunners: 1
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: verisure-bridge-runners
+  namespace: arc-runners-private
+spec:
+  interval: 30m
+  timeout: 10m
+  dependsOn:
+    - name: actions-runner-controller
+      namespace: arc-systems
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      version: 0.15.1
+      sourceRef:
+        kind: HelmRepository
+        name: actions-runner-controller
+        namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: private-runner-values
+      valuesKey: values.yaml
+  values:
+    githubConfigUrl: https://github.com/FruitieX/verisure-bridge
+    # Workflows use: runs-on: homelab-verisure-bridge
+    runnerScaleSetName: homelab-verisure-bridge
+    scaleSetLabels: [homelab-verisure-bridge]
+    maxRunners: 1
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: spotify-dl-runners
+  namespace: arc-runners-private
+spec:
+  interval: 30m
+  timeout: 10m
+  dependsOn:
+    - name: actions-runner-controller
+      namespace: arc-systems
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      version: 0.15.1
+      sourceRef:
+        kind: HelmRepository
+        name: actions-runner-controller
+        namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: private-runner-values
+      valuesKey: values.yaml
+  values:
+    githubConfigUrl: https://github.com/FruitieX/spotify-dl
+    # Workflows use: runs-on: homelab-spotify-dl
+    runnerScaleSetName: homelab-spotify-dl
+    scaleSetLabels: [homelab-spotify-dl]
+    maxRunners: 1
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: pixel-camera-runners
+  namespace: arc-runners-private
+spec:
+  interval: 30m
+  timeout: 10m
+  dependsOn:
+    - name: actions-runner-controller
+      namespace: arc-systems
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      version: 0.15.1
+      sourceRef:
+        kind: HelmRepository
+        name: actions-runner-controller
+        namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: private-runner-values
+      valuesKey: values.yaml
+  values:
+    githubConfigUrl: https://github.com/FruitieX/Pixel-Camera
+    # Workflows use: runs-on: homelab-pixel-camera
+    runnerScaleSetName: homelab-pixel-camera
+    scaleSetLabels: [homelab-pixel-camera]
+    maxRunners: 1
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: llm-wiki-runners
+  namespace: arc-runners-private
+spec:
+  interval: 30m
+  timeout: 10m
+  dependsOn:
+    - name: actions-runner-controller
+      namespace: arc-systems
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      version: 0.15.1
+      sourceRef:
+        kind: HelmRepository
+        name: actions-runner-controller
+        namespace: flux-system
+  valuesFrom:
+    - kind: ConfigMap
+      name: private-runner-values
+      valuesKey: values.yaml
+  values:
+    githubConfigUrl: https://github.com/FruitieX/llm-wiki
+    # Workflows use: runs-on: homelab-llm-wiki
+    runnerScaleSetName: homelab-llm-wiki
+    scaleSetLabels: [homelab-llm-wiki]
+    maxRunners: 2

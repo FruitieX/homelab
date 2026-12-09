@@ -23,3 +23,13 @@ metadata:
     # runner pods have a privileged Docker-in-Docker sidecar. Keep them out of
     # arc-runners (see README.md).
     pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arc-runners-private
+  labels:
+    # Shared by the private repositories in private-runner-releases.yaml, whose
+    # runner pods have a privileged Docker-in-Docker sidecar. Keep them out of
+    # arc-runners (see README.md).
+    pod-security.kubernetes.io/enforce: privileged
