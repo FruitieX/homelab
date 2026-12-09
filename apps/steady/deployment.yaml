@@ -28,7 +28,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: steady
-          image: ghcr.io/fruitiex/steady:8b1330d0d8b369756e7552944d75c6bfbc24a277@sha256:64a08722ab3a8ce84564360d40342317bb0e79316040c5cbb66643c3a69e097c
+          image: ghcr.io/fruitiex/steady:43fbcd489ec7ef6e8eb30b14e338963d64df1f9b@sha256:41cc17d5b8d78e3bf696b17de756b22acddaa08da7878dd737089b66c1d084e2
           imagePullPolicy: Always
           env:
             - name: STEADY_SQLITE_JOURNAL_MODE
