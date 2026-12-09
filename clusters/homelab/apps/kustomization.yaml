@@ -12,6 +12,7 @@ resources:
   - littlewardrobe.yaml
   - llm-wiki-web.yaml
   - chores.yaml
+  - fyrk.yaml
   - steady.yaml
   - stretch.yaml
   - ingress-proxy.yaml

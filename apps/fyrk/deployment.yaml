@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    secret.reloader.stakater.com/reload: fyrk-env
+  name: fyrk
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: fyrk
+  template:
+    metadata:
+      labels:
+        app: fyrk
+    spec:
+      priorityClassName: homelab-apps
+      imagePullSecrets:
+        - name: ghcr-credentials
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: fyrk
+          image: ghcr.io/fruitiex/fyrk:e23d6cba88ab56a3f2dc09287afb54afc7532f7d@sha256:1d47a97f0ee26bc74a4408a9579a0daa9ec21fae1f94d17fdf38be142b420b2c
+          imagePullPolicy: Always
+          env:
+            - name: FYRK_ORIGIN
+              value: https://fyrk.fruitiex.org
+            - name: FYRK_SQLITE_JOURNAL_MODE
+              value: DELETE
+            - name: RUST_LOG
+              value: fyrk_api=info
+            # Passkey sign-in through Pocket ID; the client secret is in fyrk-env.
+            - name: FYRK_OIDC_ISSUER
+              value: https://id.fruitiex.org
+            - name: FYRK_OIDC_CLIENT_ID
+              value: fyrk
+            - name: FYRK_OIDC_ALLOWED_GROUPS
+              value: admins
+          envFrom:
+            - secretRef:
+                name: fyrk-env
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: fyrk-data-nfs
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
