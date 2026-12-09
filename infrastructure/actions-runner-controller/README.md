@@ -24,8 +24,11 @@ or `setup-*` actions instead of `apt-get`, and use `curl`/`jq` instead of `gh`.
 
 To move another private repository onto the homelab:
 
-1. Copy a HelmRelease in `private-runner-releases.yaml` and change its name,
-   `githubConfigUrl` and label.
+1. Copy a HelmRelease in `private-runner-releases.yaml`, give it the next
+   number, and add a matching `runners-<n>.yaml` key (`githubConfigUrl`,
+   `runnerScaleSetName`, `scaleSetLabels`) to `private-runner-repos.sops.yaml`
+   with `sops`. This repository is public, so private repository names stay in
+   that secret.
 2. Add the repository to the runner token (below). Editing a fine-grained
    token's repository access keeps its value, so the secrets stay unchanged.
 3. Point the repository's jobs at `runs-on: homelab-<repo>`.
@@ -38,7 +41,7 @@ namespaces, `steady-github-actions-runner-secret.yaml` and
 `private-github-actions-runner-secret.yaml`). For this repository-level setup,
 a fine-grained token should be restricted to the repositories using these
 scale sets (`FruitieX/homelab`, `FruitieX/steady` and every repository in
-`private-runner-releases.yaml`) and have `Administration: Read and write`
+`private-runner-repos.sops.yaml`) and have `Administration: Read and write`
 permission for each repository.
 
 Do not commit the plaintext file. After replacing

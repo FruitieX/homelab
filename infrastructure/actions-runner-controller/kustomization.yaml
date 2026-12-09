@@ -10,4 +10,5 @@ resources:
   - steady-runner-release.yaml
   - private-github-actions-runner-secret.yaml
   - private-runner-values.yaml
+  - private-runner-repos.sops.yaml
   - private-runner-releases.yaml
