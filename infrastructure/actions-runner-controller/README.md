@@ -21,6 +21,10 @@ The other private repositories share that pod template through the
 `private-runner-releases.yaml` reads with `valuesFrom`. Their jobs have no
 sudo (privilege escalation is off), so they get tools from Nix (`nix develop`)
 or `setup-*` actions instead of `apt-get`, and use `curl`/`jq` instead of `gh`.
+The runner image also has no fonts or fontconfig: projects that run headless
+Chromium set `FONTCONFIG_FILE` in their Nix dev shell
+(`pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }`), or text
+renders with no size and Playwright treats it as hidden.
 
 To move another private repository onto the homelab:
 
