@@ -12,6 +12,22 @@ spec:
   groups:
     - name: homelab.availability
       rules:
+        # The stock kube-prometheus TargetDown, minus targets labelled
+        # on_demand="true" (powered off most of the time). Not homelab="true",
+        # so it stays out of Discord like the original.
+        - alert: TargetDown
+          expr: |-
+            100 * (
+              count(up{on_demand!="true"} == 0) by (cluster, job, namespace, service)
+                / count(up{on_demand!="true"}) by (cluster, job, namespace, service)
+            ) > 10
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: One or more targets are unreachable.
+            description: '{{ printf "%.4g" $value }}% of the {{ $labels.job }}/{{ $labels.service }} targets in {{ $labels.namespace }} namespace are down.'
+            runbook_url: https://runbooks.prometheus-operator.dev/runbooks/general/targetdown
         - alert: AppDown
           expr: probe_success{job=~"probe/kube-prometheus-stack/apps-.*"} == 0
           for: 5m

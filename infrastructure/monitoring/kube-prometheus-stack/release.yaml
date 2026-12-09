@@ -21,6 +21,11 @@ spec:
   upgrade:
     crds: CreateReplace
   values:
+    # Replaced by a copy in ../targets/rules.yaml that skips targets labelled
+    # on_demand="true" (machines that are only powered on when needed).
+    defaultRules:
+      disabled:
+        TargetDown: true
     # Sets the config-reloader sidecar of Prometheus and Alertmanager.
     prometheusOperator:
       prometheusConfigReloader:
