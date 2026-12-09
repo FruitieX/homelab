@@ -79,6 +79,16 @@ spec:
               value: "20480"
             #- name: FERROTUNE_DB_BUSY_TIMEOUT
               #value: "1"
+          # Recreate leaves a gap on every rollout; keep the gateway off the new
+          # pod until it serves requests (it binds after migrations).
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 4040
+            periodSeconds: 2
+            timeoutSeconds: 3
+            # Don't drop a busy pod (library scans) out of rotation over one slow reply.
+            failureThreshold: 3
           volumeMounts:
             - mountPath: /music
               name: ferrotune-music
