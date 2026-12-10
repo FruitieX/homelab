@@ -72,13 +72,6 @@ checkout = "~/projects/photoframe-rs"
 hosts = ["photoframe.fruitiex.org"]
 
 [[apps]]
-id = "steady"
-name = "Steady"
-repo = "git@github.com:FruitieX/steady.git"
-checkout = "~/projects/steady"
-hosts = ["steady.fruitiex.org"]
-
-[[apps]]
 id = "stretch"
 name = "Stretch"
 repo = "git@github.com:FruitieX/stretch.git"

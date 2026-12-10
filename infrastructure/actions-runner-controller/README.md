@@ -7,16 +7,14 @@ so each repository needs its own scale set:
 | Scale set / label | Repository | Namespace | Notes |
 | --- | --- | --- | --- |
 | `homelab` | `FruitieX/homelab` | `arc-runners` | One idle runner; unprivileged, restricted Pod Security (`runner-release.yaml`) |
-| `homelab-steady` | `FruitieX/steady` (private) | `arc-runners-steady` | Scales from zero, one job at a time; Nix and a privileged Docker-in-Docker sidecar (`steady-runner-release.yaml`) |
-| `homelab-<repo>` | other private repositories | `arc-runners-private` | Scale from zero; shared pod template like steady's (`private-runner-values.yaml`), one small HelmRelease each (`private-runner-releases.yaml`) |
+| `homelab-<repo>` | private repositories | `arc-runners-private` | Scale from zero, one job at a time; Nix and a privileged Docker-in-Docker sidecar, shared pod template (`private-runner-values.yaml`), one small HelmRelease each (`private-runner-releases.yaml`) |
 
-The steady runner pod copies the `nixos/nix` image's `/nix` into an emptyDir
+The private runner pod copies the `nixos/nix` image's `/nix` into an emptyDir
 in an init container, so the runner user (uid 1001) has a single-user Nix
 store without sandboxing (`nix` is on `PATH`, `cachix/install-nix-action`
-then skips its install). Docker is only needed because steady's CI loads,
-runs and pushes the image it builds. The store starts empty in every job.
+then skips its install). The store starts empty in every job.
 
-The other private repositories share that pod template through the
+The private repositories share that pod template through the
 `private-runner-values` ConfigMap, which each HelmRelease in
 `private-runner-releases.yaml` reads with `valuesFrom`. Their jobs have no
 sudo (privilege escalation is off), so they get tools from Nix (`nix develop`)
@@ -41,10 +39,9 @@ To move another private repository onto the homelab:
 
 Create a GitHub App installation token or a suitable personal access token and
 put it in `github-actions-runner-secret.yaml` (and the copies for the other
-namespaces, `steady-github-actions-runner-secret.yaml` and
-`private-github-actions-runner-secret.yaml`). For this repository-level setup,
+namespace, `private-github-actions-runner-secret.yaml`). For this repository-level setup,
 a fine-grained token should be restricted to the repositories using these
-scale sets (`FruitieX/homelab`, `FruitieX/steady` and every repository in
+scale sets (`FruitieX/homelab` and every repository in
 `private-runner-repos.sops.yaml`) and have `Administration: Read and write`
 permission for each repository.
 
@@ -75,7 +72,6 @@ flux reconcile source git flux-system
 flux reconcile kustomization actions-runner-controller --with-source
 kubectl get pods -n arc-systems
 kubectl get pods -n arc-runners
-kubectl get pods -n arc-runners-steady
 kubectl get autoscalingrunnersets -n arc-runners-private
 ```
 
@@ -84,7 +80,7 @@ Use the runner in workflows with:
 ```yaml
 jobs:
   build:
-    runs-on: homelab   # or homelab-steady in FruitieX/steady
+    runs-on: homelab   # or homelab-<repo> in a private repository
 ```
 
 ## Public repositories get no in-cluster runners
@@ -108,7 +104,7 @@ hands strangers a foothold in the homelab. Rules:
   one that touches `.github/workflows`.
 - A private repository that needs in-cluster builds gets its own scale set
   (Docker-in-Docker only if its builds need it, in a separate privileged
-  namespace, like `homelab-steady`). Remove it before that repository is
+  namespace, like `arc-runners-private`). Remove it before that repository is
   made public.
 
 ## Upgrading
@@ -120,7 +116,6 @@ with all three chart versions bumped in one commit:
 ```sh
 flux suspend kustomization actions-runner-controller
 kubectl -n arc-runners delete helmrelease homelab-runners
-kubectl -n arc-runners-steady delete helmrelease steady-runners
 kubectl -n arc-runners-private delete helmrelease --all
 # wait until no arc-runners* namespace has pods and arc-systems has no listener pods
 kubectl -n arc-systems delete helmrelease actions-runner-controller
