@@ -22,7 +22,7 @@ spec:
 
       containers:
         - name: tuya-mqtt
-          image: ghcr.io/fruitiex/tuya-mqtt:main@sha256:22ed0c735d359c618cee20d9a86a6f75af4ae09dfef11d9071078e0d3dbc4b4e
+          image: ghcr.io/fruitiex/tuya-mqtt:main@sha256:6b257a20380e4e47b5347705b858df6907172463f3d8cb2aec408dd9eac47b11
           resources:
             requests:
               memory: 32Mi
