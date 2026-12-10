@@ -706,12 +706,13 @@ data:
     # Passpoint onboarding for the SSID "dragonfruit-radiator" at
     # https://wifi.fruitiex.org (public and private gateway, HTTPRoute radiator-wifi).
     #
-    # Radiator runs the Pocket ID sign-in itself (oidc "POCKET_ID", client
-    # radiator-wifi, group family) for everything except /guest*. The callback
-    # stores the user and groups in the WIFI_SESSION_* caches under a random
-    # session id, sent back as the radiator_wifi_session cookie (8 h, HttpOnly,
-    # SameSite=Lax). A restart signs everyone out of this web portal only;
-    # issued Wi-Fi credentials are in RadiatorDB and keep working.
+    # Envoy Gateway runs the Pocket ID sign-in (SecurityPolicy
+    # pocket-id-radiator-wifi in sso.yaml, client radiator-wifi, group family)
+    # for everything except /guest*, and forwards the identity as x-sso-user,
+    # x-sso-groups (Base64 of the JSON array) and x-sso-given-name. Both
+    # gateways strip client copies of these headers, and Radiator trusts them
+    # only together with the x-radiator-proxy-secret header that the
+    # HTTPRouteFilter radiator-proxy-secret injects.
     #
     # Radiator issues a random per-device EAP-TTLS/PAP credential
     # (argon2-hashed in RadiatorDB wifi_credentials, 365 days) and returns it as an
@@ -723,7 +724,7 @@ data:
     #   /revoke               revoke one of your own devices
     #   /admin                admins: every credential, revoke any
     #   /approve?t=           admins: approve a guest request (from its QR code)
-    #   /oidc/callback        Pocket ID returns here after sign-in
+    #   /oauth2/callback      Pocket ID returns here after sign-in (Envoy)
     #   /guest                public: a button (POST) starts a guest request with
     #                         a QR code; once an admin approves, the page offers
     #                         the profile downloads (radiator_guest cookie)
@@ -756,35 +757,10 @@ data:
                 "Cache-Control" "no-store";
                 "X-Content-Type-Options" "nosniff";
             }
-
-            # Dedicated client, restricted to the "family" group in Pocket ID.
-            oidc "POCKET_ID" {
-                issuer "https://id.fruitiex.org";
-                client_id "radiator-wifi";
-                client_secret env.RADIATOR_WIFI_OIDC_CLIENT_SECRET;
-                redirect_url "https://wifi.fruitiex.org/oidc/callback";
-                scopes "openid profile email groups";
-                identity_claim "preferred_username";
-            }
         }
     }
 
-    # Portal sessions: random id (radiator_wifi_session cookie) -> user, groups,
-    # first name.
     caches {
-        cache "WIFI_SESSION_USERS" {
-            timeout 8h;
-        }
-
-        cache "WIFI_SESSION_GROUPS" {
-            timeout 8h;
-        }
-
-        # First name (given_name) for the suggested device name.
-        cache "WIFI_SESSION_NAMES" {
-            timeout 8h;
-        }
-
         # Guest browser secret (radiator_guest cookie) -> guest request token.
         cache "GUEST_BROWSERS" {
             timeout 1h;
@@ -1075,12 +1051,15 @@ data:
                 """;
         }
 
-        # The signed-in user of the radiator_wifi_session cookie (CALLBACK).
+        # The signed-in user, from the headers Envoy sets after validating the
+        # Pocket ID token (the WIFI_PORTAL policy has checked the proxy secret).
         @pipeline "SSO_IDENTITY" {
-            vars.session_id = http.cookie.radiator_wifi_session;
-            vars.sso_user = cache.WIFI_SESSION_USERS[vars.session_id];
-            vars.groups = cache.WIFI_SESSION_GROUPS[vars.session_id][*];
-            vars.given_name = cache.WIFI_SESSION_NAMES[vars.session_id] | default(vars.sso_user);
+            vars.sso_user = http.header.x-sso-user;
+            # Envoy sends array claims as Base64 of the JSON array.
+            vars.groups = http.header.x-sso-groups | base64_decode | string | json | jsonpath("$[*]");
+            # Missing for accounts without a first name, and for names that are
+            # not plain ASCII (Radiator skips header values it can't read).
+            vars.given_name = http.header.x-sso-given-name | default(vars.sso_user);
             vars.is_admin = "no";
             if all {
                 vars.groups == "admins";
@@ -1333,121 +1312,18 @@ data:
             conditions all {
                 aaa.protocol == protocol.HTTP;
                 http.server == "PORTAL";
-            }
-
-            # Pocket ID returns the browser here (oidc "POCKET_ID" redirect_url).
-            handler "CALLBACK" {
-                conditions all {
-                    http.method == "GET";
-                    http.path == "/oidc/callback";
-                }
-
-                @execute {
-                    invoke "PAGE";
-                    http.json = false;
-
-                    until end {
-                        oidc_complete "POCKET_ID";
-                    } when reject {
-                        accept;
-                        vars.forbidden_reason = """%{aaa.reason}. <a href="/">Try again</a>""";
-                        invoke "FORBIDDEN_PAGE";
-                        reject;
-                    }
-
-                    if none {
-                        oidc.claims.groups == "family";
-                    } then {
-                        vars.forbidden_reason = "This account can't add devices to the Wi-Fi network.";
-                        invoke "FORBIDDEN_PAGE";
-                        reject;
-                    }
-
-                    vars.session_id = util.rand.32 | base64url_encode;
-                    cache {
-                        cache "WIFI_SESSION_USERS";
-                        key vars.session_id;
-                        value aaa.identity;
-                    }
-                    cache {
-                        cache "WIFI_SESSION_GROUPS";
-                        key vars.session_id;
-                        value oidc.claims.groups;
-                    }
-                    cache {
-                        cache "WIFI_SESSION_NAMES";
-                        key vars.session_id;
-                        value oidc.claims.given_name | default(aaa.identity);
-                    }
-
-                    # Replaces oidc_complete's removal of the login state cookie,
-                    # which then expires by itself (10 min, single use anyway).
-                    http.response_header.Set-Cookie = "radiator_wifi_session=%{vars.session_id}; Path=/; Max-Age=28800; HttpOnly; Secure; SameSite=Lax";
-                    http.status = http.SEE_OTHER;
-                    # SIGN_IN only keeps paths it built itself.
-                    http.response_header.Location = oidc.data | default("/");
-                    http.response = none;
-                    accept;
-                }
-            }
-
-            # Signed-in pages without a portal session: sign in with Pocket ID,
-            # then come back to the page (GET only; a POST restarts at /).
-            handler "SIGN_IN" {
-                conditions all {
-                    http.path == /^\/(devices|profile\/(android|apple|linux)|revoke|admin|admin\/revoke|approve)?$/;
-                    cache.WIFI_SESSION_USERS[http.cookie.radiator_wifi_session] == none;
-                }
-
-                @execute {
-                    invoke "PAGE";
-                    http.json = false;
-
-                    # The home page's background refresh can't follow a sign-in.
-                    if all {
-                        http.path == "/devices";
-                    } then {
-                        http.status = http.UNAUTHORIZED;
-                        http.response = "";
-                        reject;
-                    }
-
-                    vars.return_to = "/";
-                    if all {
-                        http.method == "GET";
-                        http.path == "/admin";
-                    } then {
-                        vars.return_to = "/admin";
-                    } else if all {
-                        http.method == "GET";
-                        http.path == "/approve";
-                        http.query.t == any;
-                    } then {
-                        vars.return_to = "/approve?t=%{http.query.t | url_escape}";
-                    }
-
-                    until end {
-                        oidc_start "POCKET_ID" {
-                            data vars.return_to;
-                        }
-                    } when error {
-                        http.status = http.SERVICE_UNAVAILABLE;
-                        http.response = """
-                            %{vars.page_head}
-                            <h1>Sign-in unavailable</h1>
-                            <p>Pocket ID can't be reached. Try again in a moment.</p>
-                            %{vars.page_foot}
-                            """;
-                        reject;
-                    }
-                }
+                # Only requests through the gateways, where the HTTPRouteFilter
+                # adds the secret. Without the length guard an unset variable
+                # would match a missing header.
+                env.RADIATOR_PROXY_SECRET == /^.{32,}$/;
+                http.header.x-radiator-proxy-secret == env.RADIATOR_PROXY_SECRET;
             }
 
             handler "HOME" {
                 conditions all {
                     http.method == "GET";
                     http.path == "/";
-                    cache.WIFI_SESSION_USERS[http.cookie.radiator_wifi_session] == any;
+                    http.header.x-sso-user == any;
                 }
 
                 @execute {
@@ -1647,7 +1523,7 @@ data:
                 conditions all {
                     http.method == "GET";
                     http.path == "/devices";
-                    cache.WIFI_SESSION_USERS[http.cookie.radiator_wifi_session] == any;
+                    http.header.x-sso-user == any;
                 }
 
                 @execute {
@@ -1664,7 +1540,7 @@ data:
                 conditions all {
                     http.method == "POST";
                     http.path == /^\/profile\/(android|apple|linux)$/;
-                    cache.WIFI_SESSION_USERS[http.cookie.radiator_wifi_session] == any;
+                    http.header.x-sso-user == any;
                 }
 
                 @execute {
@@ -1707,7 +1583,7 @@ data:
                 conditions all {
                     http.method == "POST";
                     http.path == /^\/(admin\/)?revoke$/;
-                    cache.WIFI_SESSION_USERS[http.cookie.radiator_wifi_session] == any;
+                    http.header.x-sso-user == any;
                     http.request.device == any;
                 }
 
@@ -1765,7 +1641,7 @@ data:
                 conditions all {
                     http.method == "GET";
                     http.path == "/admin";
-                    cache.WIFI_SESSION_USERS[http.cookie.radiator_wifi_session] == any;
+                    http.header.x-sso-user == any;
                 }
 
                 @execute {
@@ -1818,7 +1694,7 @@ data:
             handler "APPROVE" {
                 conditions all {
                     http.path == "/approve";
-                    cache.WIFI_SESSION_USERS[http.cookie.radiator_wifi_session] == any;
+                    http.header.x-sso-user == any;
                     http.query.t == any;
                 }
 
@@ -2387,10 +2263,6 @@ spec:
         app: radiator
     spec:
       priorityClassName: homelab-home
-      # Private Zot image (node-reader). The nodes' Talos registry auth only
-      # takes effect after containerd restarts.
-      imagePullSecrets:
-        - name: radiator-registry
       securityContext:
         runAsNonRoot: true
       initContainers:
@@ -2401,13 +2273,13 @@ spec:
             - -c
           args:
             - >-
-              if [ ! -f /var/lib/radiator/.bootstrap-complete-v19 ]; then
+              if [ ! -f /var/lib/radiator/.bootstrap-complete-v20 ]; then
                 rm -f /var/lib/radiator/*.radconf /var/lib/radiator/..data;
                 rm -rf /var/lib/radiator/..20*;
                 for config in /bootstrap/*.radconf; do
                   cp -L "$config" "/var/lib/radiator/$(basename "$config")";
                 done;
-                touch /var/lib/radiator/.bootstrap-complete-v19;
+                touch /var/lib/radiator/.bootstrap-complete-v20;
               fi;
               mkdir -p /var/lib/radiator/licenses /var/lib/radiator/tmp /var/lib/radiator/management/tls/certs /var/lib/radiator/management/tls/keys /var/log/radiator;
               chown -R 1000:1000 /var/lib/radiator /var/log/radiator;
@@ -2436,8 +2308,8 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             runAsNonRoot: true
-        # The custom Radiator image has no CA bundle; its OpenID Connect
-        # client needs one to reach https://id.fruitiex.org.
+        # The Radiator image (FROM scratch) has no CA bundle; the Radiator UI
+        # OpenID Connect client needs one to reach https://id.fruitiex.org.
         - name: ca-certificates
           image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
           command:
@@ -2458,9 +2330,8 @@ spec:
               mountPath: /ca-certificates
       containers:
         - name: radiator
-          # Custom build with native OpenID Connect sign-in
-          # (tag feature-oidc-55c73ac70b4d).
-          image: nectarine.internal.fruitiex.org:5050/private/radiator-server@sha256:351de7ee1ce0d817d4f12e748f0193c5ade116ba1b951b3a0c11100b96aee437
+          # Official nightly of 2026-12-09.
+          image: docker.io/radiatorsoftware/radiator-server:nightly@sha256:c67650efbb14471ceef7c4f978e31cb8917eb5bf7a975ee358ddbb551589f531
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 1000
@@ -2490,18 +2361,19 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: SSL_CERT_FILE
               value: /etc/ssl/certs/ca-certificates.crt
-            # Pocket ID clients: radiator-ui (management.radconf) and
-            # radiator-wifi (wifi-provisioning.radconf).
+            # Pocket ID client radiator-ui (management.radconf).
             - name: RADIATOR_UI_OIDC_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: radiator-ui-oidc
                   key: client-secret
-            - name: RADIATOR_WIFI_OIDC_CLIENT_SECRET
+            # Proves a Wi-Fi portal request came through the gateways
+            # (HTTPRouteFilter radiator-proxy-secret in sso.yaml).
+            - name: RADIATOR_PROXY_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: radiator-wifi-oidc
-                  key: client-secret
+                  name: radiator-proxy-secret
+                  key: credential
             # Public root CA for the Passpoint device profiles.
             - name: PASSPOINT_CA_DER_B64
               valueFrom:
@@ -2636,8 +2508,9 @@ spec:
 # Passpoint onboarding (wifi-provisioning.radconf). On both gateways, so
 # phones can add themselves over mobile data; the DNS name is the
 # *.fruitiex.org wildcard (public address), hence no external-dns record.
-# Radiator runs the Pocket ID sign-in itself (client radiator-wifi); /guest
-# needs none.
+# Envoy runs the Pocket ID sign-in for the "portal" rule (SecurityPolicy
+# pocket-id-radiator-wifi in sso.yaml); the /guest rules need none. Every rule
+# adds the proxy secret that Radiator requires.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -2655,13 +2528,20 @@ spec:
       sectionName: https
   hostnames:
     - wifi.fruitiex.org
-  # Named rules for the per-path rate limits below.
+  # Named rules for the per-path rate limits below and for the sign-in, which
+  # covers only "portal" (including Envoy's /oauth2/callback).
   rules:
     - name: guest-request
       matches:
         - path:
             type: Exact
             value: /guest
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: radiator-proxy-secret
       backendRefs:
         - name: radiator-portal
           port: 8088
@@ -2670,6 +2550,12 @@ spec:
         - path:
             type: Exact
             value: /guest/status
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: radiator-proxy-secret
       backendRefs:
         - name: radiator-portal
           port: 8088
@@ -2678,14 +2564,12 @@ spec:
         - path:
             type: PathPrefix
             value: /guest/profile
-      backendRefs:
-        - name: radiator-portal
-          port: 8088
-    - name: sign-in
-      matches:
-        - path:
-            type: Exact
-            value: /oidc/callback
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: radiator-proxy-secret
       backendRefs:
         - name: radiator-portal
           port: 8088
@@ -2694,6 +2578,12 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: radiator-proxy-secret
       backendRefs:
         - name: radiator-portal
           port: 8088
@@ -2802,27 +2692,3 @@ spec:
           limit:
             requests: 10
             unit: Hour
----
-# Pocket ID callbacks: Radiator redeems the code with Pocket ID.
-apiVersion: gateway.envoyproxy.io/v1alpha1
-kind: BackendTrafficPolicy
-metadata:
-  name: radiator-wifi-sign-in
-  namespace: default
-spec:
-  targetRefs:
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: radiator-wifi
-      sectionName: sign-in
-  rateLimit:
-    type: Local
-    local:
-      rules:
-        - clientSelectors:
-            - sourceCIDR:
-                type: Distinct
-                value: 0.0.0.0/0
-          limit:
-            requests: 20
-            unit: Minute

@@ -1,0 +1,67 @@
+# Pocket ID sign-in for the Passpoint Wi-Fi onboarding (wifi.fruitiex.org,
+# public and private gateway). Radiator UI (radiator.fruitiex.org) signs in
+# natively instead (management.radconf).
+#
+# Envoy validates the ID token and forwards x-sso-user, x-sso-groups (Base64
+# of the JSON array, Envoy's format for array claims) and x-sso-given-name.
+# Both gateways' ClientTrafficPolicies remove client copies of these headers,
+# and the HTTPRouteFilter injects the proxy secret that Radiator checks before
+# trusting them (wifi-provisioning.radconf).
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: radiator-proxy-secret
+  namespace: default
+spec:
+  credentialInjection:
+    header: x-radiator-proxy-secret
+    overwrite: true
+    credential:
+      valueRef:
+        name: radiator-proxy-secret
+---
+# Only the "portal" rule: the /guest rules stay open, because guests have no
+# account. Radiator re-checks family, and admins for /admin and /approve.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: pocket-id-radiator-wifi
+  namespace: default
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: radiator-wifi
+      sectionName: portal
+  oidc:
+    provider:
+      issuer: https://id.fruitiex.org
+    # Dedicated client, restricted to the "family" group in Pocket ID.
+    clientID: radiator-wifi
+    clientSecret:
+      name: radiator-wifi-oidc
+    scopes: [openid, profile, email, groups]
+    redirectURL: https://wifi.fruitiex.org/oauth2/callback
+    logoutPath: /oauth2/logout
+    # Raw ID token for the JWT provider below; the OAuth2 filter strips client
+    # copies of this header, and the JWT filter removes it after validation.
+    forwardIDToken:
+      header: x-sso-id-token
+  jwt:
+    providers:
+      - name: pocket-id
+        issuer: https://id.fruitiex.org
+        audiences: [radiator-wifi]
+        remoteJWKS:
+          uri: https://id.fruitiex.org/.well-known/jwks.json
+        extractFrom:
+          headers:
+            - name: x-sso-id-token
+        claimToHeaders:
+          - header: x-sso-user
+            claim: preferred_username
+          - header: x-sso-groups
+            claim: groups
+          - header: x-sso-given-name
+            claim: given_name

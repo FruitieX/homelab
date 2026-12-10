@@ -5,6 +5,7 @@ resources:
   - radiator-wifi-oidc.sops.yaml
   - radiator-ui-oidc.sops.yaml
   - radiator-license.sops.yaml
-  - radiator-registry.sops.yaml
+  - radiator-proxy-secret.sops.yaml
   - radiator-passpoint-tls.sops.yaml
   - radiator.yaml
+  - sso.yaml

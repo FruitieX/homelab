@@ -27,6 +27,7 @@ spec:
       remove:
         - x-sso-user
         - x-sso-groups
+        - x-sso-given-name
         - x-sso-id-token
 ---
 # Same for the public gateway: wifi.fruitiex.org (apps/radiator/sso.yaml)
@@ -53,4 +54,5 @@ spec:
       remove:
         - x-sso-user
         - x-sso-groups
+        - x-sso-given-name
         - x-sso-id-token
