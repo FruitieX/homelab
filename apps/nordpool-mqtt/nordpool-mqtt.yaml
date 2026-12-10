@@ -22,7 +22,7 @@ spec:
 
       containers:
         - name: nordpool-mqtt
-          image: ghcr.io/fruitiex/nordpool-mqtt:main@sha256:696d78e7b04560875490e483a6267b9ea99fba3367d6eef03281f00e6ef20a48
+          image: ghcr.io/fruitiex/nordpool-mqtt:main@sha256:662ab0e12c8ce24c912a22fc9a40786ed984d4a506c08e357cfd42298fb8080a
           resources:
             requests:
               memory: 32Mi
