@@ -18,7 +18,6 @@ resources:
   - ingress-proxy.yaml
   - lifx-mqtt.yaml
   - tuya-mqtt.yaml
-  - twinkly-mqtt.yaml
   - glimmer.yaml
   - nordpool-mqtt.yaml
   - ntfy.yaml
