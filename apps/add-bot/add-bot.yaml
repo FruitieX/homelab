@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
         - name: add-bot
-          image: ghcr.io/fruitiex/add-bot-rs:main@sha256:6cdc08acbca0bf009c27527aff47c9f0ff97398c73ba0f03b21096ca2d1211c1
+          image: ghcr.io/fruitiex/add-bot-rs:main@sha256:c4188bbfc23bcd0fc4cfeeefdb7c0d448b68cabd0ce2189ed9a50d794b9e2a47
           command: ["add-bot"]
           args: ["--tz", "Europe/Helsinki"]
           workingDir: /app
