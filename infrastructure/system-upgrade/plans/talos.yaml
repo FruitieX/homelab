@@ -8,7 +8,7 @@ metadata:
 spec:
   talos:
     # renovate: datasource=docker depName=ghcr.io/siderolabs/installer-base
-    version: v1.14.7
+    version: v1.14.8
   policy:
     # Per node, including the drain and coming back Ready.
     timeout: 30m
