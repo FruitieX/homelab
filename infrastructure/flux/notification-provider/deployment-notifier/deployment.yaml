@@ -55,7 +55,8 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              cpu: 100m
+              # No CPU limit: each 30s poll is a short burst that a 100m
+              # quota throttled (CPUThrottlingHigh) while averaging ~3m.
               memory: 96Mi
           startupProbe:
             exec:
