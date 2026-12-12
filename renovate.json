@@ -13,6 +13,7 @@
     ]
   },
   "dependencyDashboardApproval": false,
+  "rebaseWhen": "conflicted",
   "packageRules": [
     {
       "description": "Pin container images to digests",
