@@ -28,7 +28,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: stretch
-          image: ghcr.io/fruitiex/stretch:d743e48ebab7335b2184caacccb0bbe0a2a5ba14@sha256:1c8dfa9a38aa303cb6a1f9922b6b157827e4b2c3f061261a3f442e4503a1d9da
+          image: ghcr.io/fruitiex/stretch:e5a0f24f09c5bb94203b51232a8e7c794c17c536@sha256:a2671372ebce64df2555033608b5b5d0adea64034583a8f9c1184ac9b1f37dbb
           imagePullPolicy: Always
           env:
             - name: STRETCH_SQLITE_JOURNAL_MODE
