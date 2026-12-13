@@ -8,7 +8,7 @@
 # into the final image, so it is the CNPG base plus timescaledb*.so/.sql.
 ARG BASE=ghcr.io/cloudnative-pg/postgresql:18.7-202612070809-standard-trixie@sha256:1c9eaa2c2ac01df8deb789cd992f50d5814fa5b47e97e9ee83849638bd62c93f
 # renovate: datasource=github-releases depName=timescale/timescaledb
-ARG TIMESCALEDB_VERSION=2.32.2
+ARG TIMESCALEDB_VERSION=2.32.3
 
 FROM ${BASE} AS builder
 ARG PG_MAJOR=18
