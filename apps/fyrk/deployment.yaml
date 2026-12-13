@@ -30,7 +30,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: fyrk
-          image: ghcr.io/fruitiex/fyrk:dbc77fed9a4f0c108320accfe8a19573b4dac016@sha256:958f617a1d63ff5369a0e0ecee4dfb952188156e29e601bdbb19bc8a14d14c9a
+          image: ghcr.io/fruitiex/fyrk:c3b63c31d1e96e4a6554048a307c676d6f57d07c@sha256:a20d744b65bf026011cb6c417ac2b5b3acb7085d033fc8bab67b9f05e61127c6
           imagePullPolicy: Always
           env:
             - name: FYRK_ORIGIN
