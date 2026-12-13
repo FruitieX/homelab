@@ -32,7 +32,7 @@ spec:
             sizeLimit: 20Gi
       containers:
         - name: ferrotune
-          image: ghcr.io/fruitiex/ferrotune:main@sha256:ea8764a195faac674f8fd3d2b807339a4d07e76640edf1237df1e38b403f964d
+          image: ghcr.io/fruitiex/ferrotune:main@sha256:74b78db028bdd7b9b813d31e6a22e053d52d9b98bec3d50be2452f8430c7ec9d
           envFrom:
             - secretRef:
                 name: ferrotune-env
