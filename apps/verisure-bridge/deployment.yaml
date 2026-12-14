@@ -58,7 +58,7 @@ spec:
             claimName: verisure-bridge-data
       containers:
         - name: bridge
-          image: ghcr.io/fruitiex/verisure-bridge:main@sha256:35eb872c20a5afd6b8636c57c685dcc34eb9cdc1d6dfe216321632e4a514f1b7
+          image: ghcr.io/fruitiex/verisure-bridge:main@sha256:94f2a8c02e8c3aaf1ed7b39bc22b0041a5594cbe022a7031853953c33a70b5a5
           env:
             - name: HOME
               value: /home/bridge
