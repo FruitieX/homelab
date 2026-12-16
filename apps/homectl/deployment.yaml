@@ -74,7 +74,7 @@ spec:
 
       initContainers:
         - name: wait-for-mqtt-broker
-          image: busybox:1.38.0@sha256:2d0d9169fc0a3269ef05f24de738404f8dea709fa115a63d6c24190d6a452082
+          image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
           command:
             [
               "sh",
@@ -85,7 +85,7 @@ spec:
         # it until restarted (no lights), e.g. when a node drain moves the
         # Postgres primary at the same time. Wait for Postgres first.
         - name: wait-for-postgres
-          image: busybox:1.38.0@sha256:2d0d9169fc0a3269ef05f24de738404f8dea709fa115a63d6c24190d6a452082
+          image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
           command:
             [
               "sh",
