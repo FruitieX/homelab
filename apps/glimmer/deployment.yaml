@@ -30,7 +30,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: glimmer
-          image: ghcr.io/fruitiex/glimmer:dc3e8cf1670d444a980c6c0e983903fae5216b57@sha256:844f7114945fb43d0f03409a6e4f954c70e69c786e328b09df93b33f61e2e769
+          image: ghcr.io/fruitiex/glimmer:65ea1cc5d6d752da702560dfe40f57fd71849c6e@sha256:a711c2fce3a20a911f61119fb066aeecff04eedcc37c6b55aaaefb26f9b65c5f
           imagePullPolicy: Always
           env:
             - name: GLIMMER_ORIGIN
