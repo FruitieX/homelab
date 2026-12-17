@@ -27,7 +27,7 @@ spec:
         fsGroup: 10001
       containers:
         - name: copyparty
-          image: copyparty/min:1.20.29@sha256:249ce92bd379ccc991fbf092abfbe5dd1742dad8301e5da57b5234682ac37f03
+          image: copyparty/min:1.20.29@sha256:caf1430a75ef5742756d076b92d5be8a77a439b54146aacbe0e7526b43fe1072
           env:
             - name: TZ
               value: Europe/Helsinki
