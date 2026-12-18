@@ -163,8 +163,9 @@ spec:
             severity: critical
           annotations:
             summary: "NAS disk {{ $labels.diskID }} reports status {{ $value }}"
+        # Synology reports 13 during routine data scrubbing.
         - alert: NasRaidDegraded
-          expr: raidStatus{job="nas-snmp"} != 1
+          expr: raidStatus{job="nas-snmp"} != 1 != 13
           for: 15m
           labels:
             homelab: "true"
