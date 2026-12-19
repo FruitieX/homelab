@@ -20,7 +20,7 @@ spec:
       priorityClassName: homelab-home
       containers:
         - name: homectl
-          image: ghcr.io/fruitiex/homectl:main@sha256:b1475cf4fa89d115157eaa39add63c81d5ae1b42cfb18d073c0d01ff07682292
+          image: ghcr.io/fruitiex/homectl:main@sha256:939b616e3cef857e8e2d5283d92b9b064714ef9755241eeb1cf72fef00d3aa21
           envFrom:
             - secretRef:
                 name: homectl-server-env
