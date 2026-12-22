@@ -30,7 +30,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: littlecupboard
-          image: ghcr.io/fruitiex/littlecupboard:4d737e21b0749386e1200d35a786eb4e0cd1c4b5@sha256:1dc8d354c3f2ffa1367dfdf1ccf74ad5a04f74492ffbc6453de0fcf365686c18
+          image: ghcr.io/fruitiex/littlecupboard:bcfea65e6aa2eb73f7b2a42cdda6d508ce0547ca@sha256:5442960ba2983e35c877a5ca7b8f12a4b2f9980a1d1ce31b71254069262e1071
           imagePullPolicy: Always
           envFrom:
             - secretRef:
