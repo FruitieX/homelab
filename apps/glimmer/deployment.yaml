@@ -35,8 +35,6 @@ spec:
           env:
             - name: GLIMMER_ORIGIN
               value: https://glimmer.fruitiex.org
-            - name: GLIMMER_FEEDBACK_HUB
-              value: https://feedback.fruitiex.org
             - name: GLIMMER_SQLITE_JOURNAL_MODE
               value: DELETE
             - name: RUST_LOG

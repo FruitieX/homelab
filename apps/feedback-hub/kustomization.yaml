@@ -7,14 +7,9 @@ resources:
   - ingress.yaml
   - pvc-nfs.yaml
   - secret.sops.yaml
-  - widget-injection.yaml
 configMapGenerator:
   - name: feedback-hub-apps
     files:
       - apps.toml
-  # Shared Lua for the per-route widget injection policies.
-  - name: feedback-widget-lua
-    files:
-      - lua=widget-injection.lua
 generatorOptions:
   disableNameSuffixHash: true

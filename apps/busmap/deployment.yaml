@@ -1,6 +1,5 @@
 # Self-hosted build of busmap (also at busmap.netlify.app): a static site on
-# both gateways. The gateway injects the feedback-hub widget; see
-# apps/feedback-hub.
+# both gateways.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

@@ -47,8 +47,6 @@ spec:
               value: Europe/Helsinki
             - name: PORT
               value: "4040"
-            - name: FERROTUNE_FEEDBACK_URL
-              value: https://feedback.fruitiex.org
             # Passkey sign-in through Pocket ID (client secret in ferrotune-env)
             - name: FERROTUNE_PUBLIC_URL
               value: https://ferrotune.fruitiex.org
