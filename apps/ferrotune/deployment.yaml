@@ -63,20 +63,10 @@ spec:
               value: rasse:admin
             - name: FERROTUNE_PORT
               value: "4040"
-            - name: FERROTUNE_DB_MAX_CONNECTIONS
-              value: "1"
-            - name: FERROTUNE_DB_JOURNAL_MODE
-              value: "delete"
-            - name: FERROTUNE_DB_SYNCHRONOUS
-              value: "normal"
-            - name: FERROTUNE_DB_LOCKING_MODE
-              value: "exclusive"
             - name: FERROTUNE_TRANSCODE_CACHE_PATH
               value: /cache/transcodes
             - name: FERROTUNE_TRANSCODE_CACHE_MAX_MB
               value: "20480"
-            #- name: FERROTUNE_DB_BUSY_TIMEOUT
-              #value: "1"
           # Recreate leaves a gap on every rollout; keep the gateway off the new
           # pod until it serves requests (it binds after migrations).
           readinessProbe:
