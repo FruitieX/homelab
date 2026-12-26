@@ -16,7 +16,7 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
       - name: Setup Flux CLI
-        uses: fluxcd/flux2/action@main
+        uses: fluxcd/flux2/action@9cc17d9339616a8589e1e97108466bbd5dfacfd1 # main
       - name: Check for updates
         id: update
         run: |
