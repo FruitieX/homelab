@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: validate-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -49,6 +50,12 @@ jobs:
 
       - name: Render Flux Kustomizations and validate
         run: scripts/validate-manifests.sh
+
+      # Anonymous GHCR pulls hit rate limits on shared runners.
+      - name: Authenticate chart downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Validate Immich values with the bundled common schema
         run: scripts/validate-immich.sh
