@@ -30,7 +30,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: littlewardrobe
-          image: ghcr.io/fruitiex/littlewardrobe:33f94777ca37d0e3cf52f54e99c4548086c93cb6@sha256:515ec2f47ad1f9e79b8348839880a6a398361eb287849a702b3f200e02c70b68
+          image: ghcr.io/fruitiex/littlewardrobe:794b6d023e102ab0d8f3f2660be86eb1a2e16b40@sha256:0424e2482b22801b2ba48dbb7fab123e579e4846c121793a7573986498575a26
           imagePullPolicy: Always
           envFrom:
             - secretRef:
