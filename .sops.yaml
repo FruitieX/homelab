@@ -20,5 +20,9 @@ creation_rules:
     encrypted_regex: "^(targets|labels)$"
     age: *recipient
 
+  - path_regex: apps/colouring/.*[.]sops[.]yaml$
+    encrypted_regex: "^(hostnames|server|volumeHandle|share)$"
+    age: *recipient
+
   - encrypted_regex: "^(data|stringData)$"
     age: *recipient

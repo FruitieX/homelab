@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: colouring
+  namespace: default
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: nfs-csi
+  volumeName: colouring
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: colouring
+  namespace: default
+spec:
+  selector:
+    app: colouring
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: colouring
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: colouring
+  template:
+    metadata:
+      labels:
+        app: colouring
+    spec:
+      priorityClassName: homelab-apps
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Range
+                  value: bytes=0-63
+            periodSeconds: 30
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: pages
+              mountPath: /pages
+              subPath: Documents/Colouring pages
+              readOnly: true
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              memory: 16Mi
+            limits:
+              memory: 128Mi
+              cpu: 500m
+      volumes:
+        - name: pages
+          persistentVolumeClaim:
+            claimName: colouring
+            readOnly: true
+        - name: conf
+          configMap:
+            name: colouring-nginx
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
