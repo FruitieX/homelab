@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Flux CLI
         uses: fluxcd/flux2/action@9cc17d9339616a8589e1e97108466bbd5dfacfd1 # main
       - name: Check for updates
@@ -26,7 +26,7 @@ jobs:
           VERSION="$(flux -v)"
           printf 'flux_version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
             token: ${{ secrets.GITHUB_TOKEN }}
             branch: update-flux

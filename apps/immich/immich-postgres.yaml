@@ -49,7 +49,7 @@ spec:
       priorityClassName: homelab-apps
       containers:
         - name: immich-postgres
-          image: ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.5
+          image: ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.5@sha256:4c3a3696605d5e436ca35b703c4918c46fedf8ddd3597c5610ba91c1ee3b0dd1
           imagePullPolicy: "IfNotPresent"
           ports:
             - containerPort: 5432

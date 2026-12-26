@@ -73,7 +73,7 @@ spec:
                   memory: 32Mi
               image:
                 repository: docker.io/valkey/valkey
-                tag: 9.2-alpine
+                tag: 9.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
 
     machine-learning:
       controllers:
