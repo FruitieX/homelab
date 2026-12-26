@@ -63,7 +63,9 @@ done
 
 echo "Rendered ${#paths[@]} Flux Kustomization paths"
 
-kubeconform \
+# Retry transient schema download failures without relaxing validation.
+for attempt in 1 2 3; do
+  if kubeconform \
   -strict \
   -summary \
   -output text \
@@ -72,6 +74,16 @@ kubeconform \
   -ignore-missing-schemas \
   -schema-location default \
   -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-  "$out"/*.yaml || failed=1
+  "$out"/*.yaml > "$out/validation.log" 2>&1; then
+    cat "$out/validation.log"
+    break
+  fi
+  cat "$out/validation.log"
+  if (( attempt == 3 )) || ! grep -q 'failed downloading schema' "$out/validation.log"; then
+    failed=1
+    break
+  fi
+  sleep "$((attempt * 15))"
+done
 
 exit "$failed"

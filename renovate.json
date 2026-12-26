@@ -1,12 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
+    "github>FruitieX/renovate-config",
     ":dependencyDashboard",
     ":semanticCommits",
     ":prHourlyLimitNone",
     ":prConcurrentLimitNone"
   ],
+  "automerge": false,
   "kubernetes": {
     "managerFilePatterns": [
       "/\\.yaml$/"
@@ -15,6 +16,17 @@
   "dependencyDashboardApproval": false,
   "rebaseWhen": "conflicted",
   "packageRules": [
+    {
+      "description": "Require explicit opt-in below for infrastructure, including Actions and dev dependencies",
+      "matchPackageNames": ["*"],
+      "automerge": false
+    },
+    {
+      "description": "Keep the TimescaleDB base upgrade separate from postgres-ha image refreshes",
+      "matchFileNames": ["images/postgresql-timescaledb/**"],
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "additionalBranchPrefix": "tsdb-"
+    },
     {
       "description": "Pin container images to digests",
       "matchCategories": [
