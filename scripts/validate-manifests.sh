@@ -64,22 +64,24 @@ done
 echo "Rendered ${#paths[@]} Flux Kustomization paths"
 
 # Retry transient schema download failures without relaxing validation.
-for attempt in 1 2 3; do
-  if kubeconform \
-  -strict \
-  -summary \
-  -output text \
-  -kubernetes-version "${KUBERNETES_VERSION:-1.36.0}" \
-  -skip Secret,TalosUpgrade,KubernetesUpgrade \
-  -ignore-missing-schemas \
-  -schema-location default \
-  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-  "$out"/*.yaml > "$out/validation.log" 2>&1; then
+# Keep successful downloads across attempts, scoped to this run.
+mkdir "$out/schemas"
+for attempt in 1 2 3 4; do
+  if kubeconform -cache "$out/schemas" \
+    -strict \
+    -summary \
+    -output text \
+    -kubernetes-version "${KUBERNETES_VERSION:-1.36.0}" \
+    -skip Secret,TalosUpgrade,KubernetesUpgrade \
+    -ignore-missing-schemas \
+    -schema-location default \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+    "$out"/*.yaml > "$out/validation.log" 2>&1; then
     cat "$out/validation.log"
     break
   fi
   cat "$out/validation.log"
-  if (( attempt == 3 )) || ! grep -q 'failed downloading schema' "$out/validation.log"; then
+  if (( attempt == 4 )) || ! grep -q 'failed downloading schema' "$out/validation.log"; then
     failed=1
     break
   fi
