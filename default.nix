@@ -18,6 +18,8 @@ pkgs.mkShell {
     (python3.withPackages (ps: [ ps.pyyaml ]))
     kustomize
     kubeconform
+    kubernetes-helm
+    jq
     yq-go
   ];
 }

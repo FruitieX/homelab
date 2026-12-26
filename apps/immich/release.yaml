@@ -14,7 +14,12 @@ spec:
         kind: HelmRepository
         name: immich
         namespace: flux-system
+  # Chart 0.13.4 references a remote JSON schema that helm-controller
+  # rejects. CI validates against the same schema bundled in the chart.
+  install:
+    disableSchemaValidation: true
   upgrade:
+    disableSchemaValidation: true
     # v0.13 changes Deployment selectors, which Kubernetes cannot patch in place.
     force: true
   values:

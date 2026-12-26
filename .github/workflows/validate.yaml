@@ -49,3 +49,6 @@ jobs:
 
       - name: Render Flux Kustomizations and validate
         run: scripts/validate-manifests.sh
+
+      - name: Validate Immich values with the bundled common schema
+        run: scripts/validate-immich.sh
