@@ -14,7 +14,7 @@ metadata:
   namespace: default
 spec:
   instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-202612070809-standard-trixie@sha256:1bc76135bc5d85412cac6b921aa18999a65fc95ffb5e7232b4c60046c94f52ff
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-202612210809-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c
   priorityClassName: homelab-critical
   # Apps keep idle pool connections open forever, so a smart shutdown of the
   # primary (pod deletion, rolling update) would otherwise wait the default
