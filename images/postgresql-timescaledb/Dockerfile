@@ -6,7 +6,7 @@
 # The packages come from Timescale's own apt repository, verified with its
 # signing key (fingerprint pinned below). Only the extension files are copied
 # into the final image, so it is the CNPG base plus timescaledb*.so/.sql.
-ARG BASE=ghcr.io/cloudnative-pg/postgresql:18.7-202612210809-standard-trixie@sha256:098d55e73d851849dc7eb0cc4d7f2c93c33c57696bcccccedbde746641e21b54
+ARG BASE=ghcr.io/cloudnative-pg/postgresql:19.0-202612210809-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c
 # renovate: datasource=github-releases depName=timescale/timescaledb
 ARG TIMESCALEDB_VERSION=2.32.3
 
