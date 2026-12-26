@@ -47,7 +47,7 @@ spec:
           containers:
             - name: dump
               # Same image as the cluster, so pg_dump matches its version.
-              image: ghcr.io/fruitiex/postgresql-timescaledb:18@sha256:6dfe1bce280c01ce28dffd9e4a6d2dcd289e470c540c3c57c38959419d4497c3
+              image: ghcr.io/fruitiex/postgresql-timescaledb:18@sha256:7b469c2b820dbdc3826c86a0d32a88be18d97f85a9d3e08c325c9516d34c65ab
               env:
                 - name: PGHOST
                   value: tsdb-rw
