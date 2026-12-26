@@ -30,7 +30,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: feedback-hub
-          image: ghcr.io/fruitiex/feedback-hub:main@sha256:324d60a0e3c1f44751f4c9f4f500549449cd0b77815b9d97b7dc9382dd6082b0
+          image: ghcr.io/fruitiex/feedback-hub:main@sha256:ec6adcb84db1aad1da0d94fe59f94ffcdc91f54ab0dc4d0379cdf390336c0fa0
           imagePullPolicy: Always
           envFrom:
             - secretRef:
