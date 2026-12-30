@@ -84,7 +84,7 @@ spec:
             value: "0"
       containers:
         - name: fruitiex-org
-          image: ghcr.io/fruitiex/fruitiex.org:main@sha256:0c3fc6d853f060db006a982c08a4951ac2cd6928c08b92a0e393b45176f74c92
+          image: ghcr.io/fruitiex/fruitiex.org:main@sha256:dfad2dc75c221badac8bf2b427575215853af0f1fc895a968a4808bc9830c539
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
