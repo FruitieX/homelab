@@ -183,10 +183,32 @@ SELECT d.time, p.device_id AS light,
 FROM days d CROSS JOIN light_power p LEFT JOIN used u USING (time, integration_id, device_id)'''
 
 
+# The sauna warms the upstairs bathroom by 6-15 °C within three hours; nothing else warmed it by more than 3 °C in
+# 2024-09 to 2026-12. Session energy (kWh above the house's usual level) was close to 0.53 kWh per °C of that rise.
+SAUNA_SENSOR = next(k for k, v in INDOOR.items() if v == "Upstairs bathroom")
+SAUNA_SINCE, SAUNA_RISE, SAUNA_KWH_PER_C = "2024-09-10", 5, 0.53
+
+
 def sauna(rng=RANGE):
-    """Sauna sessions guessed from the hourly house meter: afternoon and evening peaks over 3 kWh/h above the hours
-    around them, with the kWh above that level. The heat pump is subtracted where its history exists (from
-    2026-10-27); before that its electric heater can pass for a session in hard frost."""
+    """Sauna sessions with their estimated kWh: from the bathroom sensor since it was installed, before that from the
+    house meter. Stamped 90 minutes before the bathroom's peak, about when the heater was turned on."""
+    return f'''
+SELECT time - interval '90 minutes' AS time, rise * {SAUNA_KWH_PER_C} AS "Value" FROM (
+  SELECT time, c - low AS rise, c = peak AND c > coalesce(before, 0) AS top FROM (
+    SELECT time, c, min(c) OVER (ORDER BY time RANGE BETWEEN interval '3 hours' PRECEDING AND CURRENT ROW) AS low,
+           max(c) OVER (ORDER BY time RANGE BETWEEN interval '3 hours' PRECEDING AND interval '3 hours' FOLLOWING) AS peak,
+           max(c) OVER (ORDER BY time RANGE BETWEEN interval '3 hours' PRECEDING AND interval '10 minutes' PRECEDING) AS before
+    FROM (SELECT time_bucket('10 minutes', time) AS time, avg(tempc) AS c FROM mqtt_consumer
+          WHERE device_id = '{SAUNA_SENSOR}' AND tempc IS NOT NULL AND time >= '{SAUNA_SINCE}' AND {where(rng)}
+          GROUP BY 1) t) w) p
+WHERE top AND rise >= {SAUNA_RISE}
+UNION ALL
+SELECT * FROM ({sauna_from_meter(f"{{t}} < '{SAUNA_SINCE}' AND {rng}")}) m'''
+
+
+def sauna_from_meter(rng):
+    """Sessions guessed from the hourly house meter alone: afternoon and evening peaks over 3 kWh/h above the hours
+    around them. In hard frost the heat pump's electric heater can pass for one."""
     return f'''
 SELECT time, kwh AS "Value" FROM (
   SELECT time, load - base AS peak, load >= before AND load > after AS top,
@@ -197,11 +219,7 @@ SELECT time, kwh AS "Value" FROM (
            (least(lag(load, 2) OVER w, lag(load, 3) OVER w) + least(lead(load, 2) OVER w, lead(load, 3) OVER w)) / 2 AS base,
            max(load) OVER (ORDER BY time ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING) AS before,
            max(load) OVER (ORDER BY time ROWS BETWEEN 1 FOLLOWING AND 3 FOLLOWING) AS after
-    FROM (SELECT e.time, e.kwh - coalesce(n.kw, 0) AS load
-          FROM electricity e LEFT JOIN (
-            SELECT time_bucket('1 hour', time) AS time, avg(value) AS kw
-            FROM nibe WHERE id = '32486' AND {where(rng)} GROUP BY 1) n USING (time)
-          WHERE {where(rng, "e.time")}) l
+    FROM (SELECT time, kwh AS load FROM electricity WHERE {where(rng)}) l
     WINDOW w AS (ORDER BY time)) h) p
 WHERE top AND peak > 3 AND kwh > 4 AND hour BETWEEN 15 AND 22'''
 
@@ -479,8 +497,8 @@ FROM ({lights(since("30 days"))}) l GROUP BY 1 ORDER BY 2 DESC LIMIT 15''', fmt=
 SELECT time_bucket('1 month', time, {HEL}) AS time, count(*) AS "Value" FROM ({sauna()}) s GROUP BY 1 ORDER BY 1''')],
                      bars=True, decimals=0, display_name="Sessions", time_from="6y",
                      color={"mode": "fixed", "fixedColor": SLOTS[7]},
-                     desc="Short afternoon and evening peaks of several kW in the hourly house meter. Before the heat pump was "
-                          "logged (2026-10-27), its electric heater adds some false ones in hard frost."), 12, 10)
+                     desc="Counted from the upstairs bathroom warming up, since September 2024. Before that, from evening peaks "
+                          "in the house meter, where the heat pump's electric heater adds false ones in hard frost."), 12, 10)
 
     d.row("Finnish grid (Fingrid)")
     d.add(stat("CO₂ now", [tsdb(fingrid_now({"co2_consumption": "Consumed"}))], unit="suffix: g/kWh", decimals=0,
