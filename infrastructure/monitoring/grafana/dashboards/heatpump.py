@@ -37,6 +37,9 @@ SHOWER_LPM = 4.8
 SHOWER_L = 65
 
 
+POWER_KW = "32486"  # the pump's electric power, heater included; matches the house meter about 1:1
+
+
 def hot_water_left(per):
     """Mixed 40 °C water the tank can give at its current top temperature, as shower minutes or showers.
     Cold water is estimated by season: about 5 °C in February, 13 °C in August (HSY tap water)."""
@@ -83,6 +86,24 @@ SELECT time, sum(s) AS v FROM (
   SELECT time_bucket('1 day', time, {HEL}) AS time, id, max(value) - min(value) AS s
   FROM nibe WHERE $__timeFilter(time) AND id IN {in_list(ids)} GROUP BY 1, 2) d
 GROUP BY 1'''
+
+
+def price_saving(since):
+    """€ per complete Helsinki day saved by when the pump ran: its kWh at that day's mean spot price minus the same
+    kWh at the price of the hour it was used. Negative on days it ran in the expensive hours."""
+    rng = f"{{t}} >= {since} AND {{t}} < {days_ago(0)}"
+    return f'''
+SELECT time_bucket('1 day', p.time, {HEL}) AS time, sum(h.kwh * (p.day - p.price)) / 100 AS "Value"
+FROM (SELECT time, "Value" AS price, avg("Value") OVER (PARTITION BY time_bucket('1 day', time, {HEL})) AS day
+      FROM ({home.prices(rng)}) q) p
+JOIN (SELECT time_bucket('1 hour', time) AS time, avg(value) AS kwh
+      FROM nibe WHERE id = '{POWER_KW}' AND {where(rng)} GROUP BY 1) h USING (time)
+GROUP BY 1 ORDER BY 1'''
+
+
+def days_ago(days):
+    """Helsinki midnight, `days` days before today's."""
+    return f"date_trunc('day', now() - interval '{days} days', {HEL})"
 
 
 def heatpump_dashboard():
@@ -189,6 +210,20 @@ FROM heat JOIN elec USING (time) WHERE elec.v > 0.5 ORDER BY 1''')], decimals=1,
     d.add(stat("Lifetime heat", [now(("44300", "Heating"), ("44298", "Hot water"))],
                unit="kwatth", decimals=0, graph=False, text_mode="value_and_name", display_name=BY_POINT,
                desc="All heat delivered, including the electric heater."), 12, 5)
+
+    d.row("Price timing")
+    d.add(stat("Saved by timing", [tsdb(f'''
+SELECT sum("Value") FILTER (WHERE time >= {days_ago(30)}) AS "Past 30 days", sum("Value") AS "Past year"
+FROM ({price_saving(days_ago(365))}) s''', fmt="table")],
+               unit="currencyEUR", decimals=2, graph=False, text_mode="value_and_name",
+               thr=thresholds(BAD, (0, SLOTS[2])),
+               desc="What running in cheap hours (Smart Price Adaption) saved on the spot price, compared with "
+                    "spreading each day's use evenly. Some timing is chance, and the electric heater's extra use "
+                    "after delayed heating is not deducted. History starts 2026-10-27."), 6, 8)
+    d.add(timeseries("Saved by timing per day", [tsdb(price_saving(days_ago(60)))],
+                     unit="currencyEUR", bars=True, decimals=2, display_name="Saved", time_from="60d",
+                     color={"mode": "fixed", "fixedColor": SLOTS[2]},
+                     desc="Below zero: the pump ran mostly in that day's more expensive hours."), 18, 8)
 
     d.row("Settings")
     d.add(table("Settings", [tsdb(f'''

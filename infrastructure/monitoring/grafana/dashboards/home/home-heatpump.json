@@ -2249,7 +2249,7 @@
   },
   {
    "type": "row",
-   "title": "Settings",
+   "title": "Price timing",
    "collapsed": false,
    "id": 28,
    "gridPos": {
@@ -2257,6 +2257,161 @@
     "w": 24,
     "x": 0,
     "y": 53
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Saved by timing",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT sum(\"Value\") FILTER (WHERE time >= date_trunc('day', now() - interval '30 days', 'Europe/Helsinki')) AS \"Past 30 days\", sum(\"Value\") AS \"Past year\"\nFROM (\nSELECT time_bucket('1 day', p.time, 'Europe/Helsinki') AS time, sum(h.kwh * (p.day - p.price)) / 100 AS \"Value\"\nFROM (SELECT time, \"Value\" AS price, avg(\"Value\") OVER (PARTITION BY time_bucket('1 day', time, 'Europe/Helsinki')) AS day\n      FROM (\nSELECT time_bucket('1 hour', time) AS time, avg(price) AS \"Value\"\nFROM nordpool_price WHERE time >= date_trunc('day', now() - interval '365 days', 'Europe/Helsinki') AND time < date_trunc('day', now() - interval '0 days', 'Europe/Helsinki')\nGROUP BY 1 ORDER BY 1) q) p\nJOIN (SELECT time_bucket('1 hour', time) AS time, avg(value) AS kwh\n      FROM nibe WHERE id = '32486' AND time >= date_trunc('day', now() - interval '365 days', 'Europe/Helsinki') AND time < date_trunc('day', now() - interval '0 days', 'Europe/Helsinki') GROUP BY 1) h USING (time)\nGROUP BY 1 ORDER BY 1) s",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "currencyEUR",
+     "decimals": 2,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#e5484d",
+        "value": null
+       },
+       {
+        "color": "#199e70",
+        "value": 0
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value_and_name",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "What running in cheap hours (Smart Price Adaption) saved on the spot price, compared with spreading each day's use evenly. Some timing is chance, and the electric heater's extra use after delayed heating is not deducted. History starts 2026-10-27.",
+   "id": 29,
+   "gridPos": {
+    "h": 8,
+    "w": 6,
+    "x": 0,
+    "y": 54
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Saved by timing per day",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT time_bucket('1 day', p.time, 'Europe/Helsinki') AS time, sum(h.kwh * (p.day - p.price)) / 100 AS \"Value\"\nFROM (SELECT time, \"Value\" AS price, avg(\"Value\") OVER (PARTITION BY time_bucket('1 day', time, 'Europe/Helsinki')) AS day\n      FROM (\nSELECT time_bucket('1 hour', time) AS time, avg(price) AS \"Value\"\nFROM nordpool_price WHERE time >= date_trunc('day', now() - interval '60 days', 'Europe/Helsinki') AND time < date_trunc('day', now() - interval '0 days', 'Europe/Helsinki')\nGROUP BY 1 ORDER BY 1) q) p\nJOIN (SELECT time_bucket('1 hour', time) AS time, avg(value) AS kwh\n      FROM nibe WHERE id = '32486' AND time >= date_trunc('day', now() - interval '60 days', 'Europe/Helsinki') AND time < date_trunc('day', now() - interval '0 days', 'Europe/Helsinki') GROUP BY 1) h USING (time)\nGROUP BY 1 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "lineInterpolation": "linear",
+      "showPoints": "never",
+      "spanNulls": false,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": false
+     },
+     "unit": "currencyEUR",
+     "decimals": 2,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#199e70"
+     },
+     "displayName": "Saved"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Below zero: the pump ran mostly in that day's more expensive hours.",
+   "timeFrom": "60d",
+   "id": 30,
+   "gridPos": {
+    "h": 8,
+    "w": 18,
+    "x": 6,
+    "y": 54
+   }
+  },
+  {
+   "type": "row",
+   "title": "Settings",
+   "collapsed": false,
+   "id": 31,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 62
    },
    "panels": []
   },
@@ -2305,12 +2460,12 @@
     "uid": "tsdb"
    },
    "description": "Current values of settings that matter for comfort and cost. Change them on the pump or in myUplink.",
-   "id": 29,
+   "id": 32,
    "gridPos": {
     "h": 10,
     "w": 12,
     "x": 0,
-    "y": 54
+    "y": 63
    }
   },
   {
@@ -2375,12 +2530,12 @@
     "uid": "tsdb"
    },
    "description": "Step changes show when someone adjusted the pump.",
-   "id": 30,
+   "id": 33,
    "gridPos": {
     "h": 10,
     "w": 12,
     "x": 12,
-    "y": 54
+    "y": 63
    }
   }
  ]
