@@ -224,6 +224,47 @@ SELECT time, kwh AS "Value" FROM (
 WHERE top AND peak > 3 AND kwh > 4 AND hour BETWEEN 15 AND 22'''
 
 
+# A shower lifts the bathroom's humidity by 12 to 60 points within ten minutes. Checked against the water meter for
+# 2025-03 to 2026-12: 95 % of those jumps had a steady flow, and few smaller ones exist, so the limit is not critical.
+SHOWER_RISE, SHOWER_FLOW = 12, 3  # points in 10 minutes, L/min
+
+
+def showers(select, rng=RANGE):
+    """`select` from table `showers`, one row per upstairs shower: minutes with the water running and litres. The
+    bathroom's humidity finds the shower, and the water flows that overlap the jump measure it. Jumps without 3 minutes
+    of flow (sauna, steam) are left out. Humidity is halfway back ten minutes after a shower, so water that was off for that long starts a new
+    one, and shorter pauses belong to the same shower."""
+    return f'''
+WITH humidity AS (
+  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer
+  WHERE device_id = '{SAUNA_SENSOR}' AND hum IS NOT NULL AND {where(rng)} GROUP BY 1),
+rises AS (
+  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (
+    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise
+    FROM humidity) r
+  WHERE rise >= {SHOWER_RISE}),
+jumps AS (
+  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until
+  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),
+flowing AS (
+  SELECT time, "Value" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh
+  FROM ({water(rng, "1 minute")}) w WHERE "Value" >= {SHOWER_FLOW}),
+flows AS (
+  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres
+  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f
+  GROUP BY n HAVING count(*) >= 3),
+matched AS (
+  SELECT DISTINCT ON (f.time) f.*, j.since
+  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),
+showers AS (
+  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres
+  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n
+        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh
+              FROM matched WINDOW w AS (ORDER BY time)) f) m
+  GROUP BY n)
+{select}'''
+
+
 def electricity_split(rng=RANGE):
     """kWh per Helsinki day by consumer: heat pump (its own meter, table nibe), its electric heater, the plugs,
     the lights and the sauna (both estimated) and what is left of the house meter. Only days with 24 metered hours (23 when the clocks change)."""
@@ -568,6 +609,28 @@ FROM ({household_co2()}) c GROUP BY 1 ORDER BY 1''')],
                      thr=thresholds(GOOD, (5, WARN), (20, BAD)), color={"mode": "thresholds"},
                      desc="Water used between 02:00 and 05:00. A few litres every night points at a "
                           "running toilet or a dripping tap."), 6, 8)
+
+    month = since("30 days")
+    d.add(stat("Showers per day (30 days)", [tsdb(showers('SELECT count(*) / 30.0 AS "Value" FROM showers', month),
+                                                  fmt="table")], decimals=1, graph=False,
+               desc="Upstairs showers: a sharp rise in the bathroom's humidity while the water runs."), 6, 4)
+    d.add(stat("Typical shower (30 days)", [tsdb(showers(
+        'SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes) AS "Value" FROM showers', month), fmt="table")],
+               unit="m", decimals=0, graph=False, desc="Median minutes with the water running."), 6, 4)
+    d.add(stat("Water per shower (30 days)", [tsdb(showers('SELECT avg(litres) AS "Value" FROM showers', month), fmt="table")],
+               unit="litre", decimals=0, graph=False), 6, 4)
+    d.add(stat("Showers' share of all water (30 days)", [tsdb(showers(
+        f'SELECT 100 * sum(litres) / (SELECT sum("Value") FROM ({water(month)}) w) AS "Value" FROM showers', month),
+        fmt="table")], unit="percent", decimals=0, graph=False), 6, 4)
+    d.add(timeseries("Shower length", [tsdb(showers('SELECT time, minutes AS "Value" FROM showers ORDER BY 1'))],
+                     unit="m", decimals=0, display_name="Minutes", time_from="90d", line=0, fill=0, points="always",
+                     color={"mode": "fixed", "fixedColor": SLOTS[0]},
+                     desc="One dot per upstairs shower, from the water meter. Other water use at the same time is "
+                          "included. Pauses under 10 minutes count as the same shower."), 14, 8)
+    d.add(timeseries("Showers per month", [tsdb(showers(f'''
+SELECT time_bucket('1 month', time, {HEL}) AS time, count(*) AS "Value" FROM showers GROUP BY 1 ORDER BY 1'''))],
+                     bars=True, decimals=0, display_name="Showers", time_from="1y",
+                     color={"mode": "fixed", "fixedColor": SLOTS[0]}), 10, 8)
     return d
 
 

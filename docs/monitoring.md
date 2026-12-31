@@ -154,6 +154,10 @@ from [Powercalc](https://github.com/bramstroker/homeassistant-powercalc)'s measu
 colour); power follows brightness^2.2, so half brightness is about a quarter of full power. The indoor Hue light
 strips, Lily XL spots, GX53, LIFX and Twinkly values are guesses. A new light counts once it has a row there.
 
+**Showers** (`showers()` in `home.py`) are found by the upstairs bathroom's humidity, which jumps at least 12 points
+within 10 minutes, and measured by the water flows during the jump. In 2025-03 to 2026-12, 95 % of the jumps had a
+matching flow. Showers elsewhere in the house are not counted.
+
 The heat pump dashboard's shower estimate uses constants in `heatpump.py`. They come from the water meter
 history: evening showers run about 4.8 L/min for 13–15 minutes. Re-measure them if the shower head changes.
 

@@ -3646,6 +3646,407 @@
     "x": 18,
     "y": 122
    }
+  },
+  {
+   "type": "stat",
+   "title": "Showers per day (30 days)",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT count(*) / 30.0 AS \"Value\" FROM showers",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "decimals": 1,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#3987e5",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Upstairs showers: a sharp rise in the bathroom's humidity while the water runs.",
+   "id": 45,
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 0,
+    "y": 130
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Typical shower (30 days)",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes) AS \"Value\" FROM showers",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "m",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#3987e5",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Median minutes with the water running.",
+   "id": 46,
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 6,
+    "y": 130
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Water per shower (30 days)",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT avg(litres) AS \"Value\" FROM showers",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "litre",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#3987e5",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "id": 47,
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 12,
+    "y": 130
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Showers' share of all water (30 days)",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT 100 * sum(litres) / (SELECT sum(\"Value\") FROM (\nSELECT time_bucket('1 hour', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w) AS \"Value\" FROM showers",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "percent",
+     "decimals": 0,
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#3987e5",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "id": 48,
+   "gridPos": {
+    "h": 4,
+    "w": 6,
+    "x": 18,
+    "y": 130
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Shower length",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND $__timeFilter(time) GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND $__timeFilter(time)\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT time, minutes AS \"Value\" FROM showers ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 0,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "lineInterpolation": "smooth",
+      "showPoints": "always",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": 3600000
+     },
+     "unit": "m",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "displayName": "Minutes"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "One dot per upstairs shower, from the water meter. Other water use at the same time is included. Pauses under 10 minutes count as the same shower.",
+   "timeFrom": "90d",
+   "id": 49,
+   "gridPos": {
+    "h": 8,
+    "w": 14,
+    "x": 0,
+    "y": 134
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Showers per month",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND $__timeFilter(time) GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND $__timeFilter(time)\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\n\nSELECT time_bucket('1 month', time, 'Europe/Helsinki') AS time, count(*) AS \"Value\" FROM showers GROUP BY 1 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "lineInterpolation": "linear",
+      "showPoints": "never",
+      "spanNulls": false,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": false
+     },
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#3987e5"
+     },
+     "displayName": "Showers"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "timeFrom": "1y",
+   "id": 50,
+   "gridPos": {
+    "h": 8,
+    "w": 10,
+    "x": 14,
+    "y": 134
+   }
   }
  ]
 }
