@@ -119,6 +119,19 @@ GROUP BY 1 ORDER BY 1'''
 
 
 WATER_TODAY = f'SELECT sum("Value") AS "Value" FROM ({water(TODAY)}) w'
+# The meter camera reads only the dials (litres, wrapping at 1000). Whole m³ are counted from the newest reading in
+# water_meter_reading: +1 per wrap, -1 when jitter or a misread crosses back.
+WATER_METER = '''
+SELECT max(d.time) AS time,
+       floor(max(r.m3)) + count(*) FILTER (WHERE d.litres - d.previous < -500)
+         - count(*) FILTER (WHERE d.litres - d.previous > 500) + last(d.litres, d.time) / 1000 AS "Value"
+FROM (SELECT time, m3 FROM water_meter_reading ORDER BY time DESC LIMIT 1) r
+CROSS JOIN LATERAL (
+  SELECT time, total_consumption AS litres, lag(total_consumption) OVER (ORDER BY time) AS previous
+  FROM mqtt_consumer
+  WHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND total_consumption IS NOT NULL
+    AND time >= r.time) d
+HAVING count(*) > 0'''
 NIGHT = " AND extract(hour FROM time AT TIME ZONE 'Europe/Helsinki') BETWEEN 2 AND 4"
 
 # Weather model of daily electricity use, fitted on Datahub 2021–2024 against FMI daily mean temperature (R² 0.8).
@@ -370,9 +383,12 @@ FROM ({household_co2()}) c GROUP BY 1 ORDER BY 1''')],
                           "similar use, a third of the emissions."), 24, 7)
 
     d.row("Water")
+    d.add(stat("Water meter", [tsdb(WATER_METER)], unit="m3", decimals=3, graph=False, display_name="Reading",
+               desc="The full meter reading: the camera's litres plus whole m³ counted since the last reading "
+                    "entered by hand (docs/monitoring.md)."), 4, 8)
     d.add(timeseries("Water per hour", [tsdb(water())],
                      unit="litre", bars=True, display_name="Water", decimals=0,
-                     color={"mode": "fixed", "fixedColor": SLOTS[0]}), 12, 8)
+                     color={"mode": "fixed", "fixedColor": SLOTS[0]}), 8, 8)
     d.add(timeseries("Water per day", [tsdb(water(every="1 day"))],
                      unit="litre", bars=True, display_name="Water", decimals=0, time_from="60d",
                      color={"mode": "fixed", "fixedColor": SLOTS[0]}), 6, 8)

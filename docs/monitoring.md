@@ -133,6 +133,13 @@ format with the VAT of each day) and `scripts/fmi-backfill.py` (hourly FMI obser
 10-minute). The FMI daily means and Fingrid's hourly CO₂ intensity were loaded the same way. Elering has 15-minute prices since October 2025, while
 nordpool-mqtt stores hourly averages, so don't re-run the spot price backfill over recent days.
 
+**The water meter** camera reads only the dials, so `total_consumption` is litres and wraps at 1000 (the digit wheels
+are left out because half-turned digits misread). The energy dashboard's "Water meter" panel adds the whole m³ it
+counts since the newest row in `water_meter_reading`. If the panel drifts from the meter, for example after an outage
+in which more than 500 L was used, or gets slow, read the meter (the device's web UI shows its latest photo) when the
+dials are well away from zero, and add a row in `psql -d tsdb`:
+`SET ROLE tsdb; INSERT INTO water_meter_reading VALUES (now(), <m³>);`
+
 The heat pump dashboard's shower estimate uses constants in `heatpump.py`. They come from the water meter
 history: evening showers run about 4.8 L/min for 13–15 minutes. Re-measure them if the shower head changes.
 
@@ -211,6 +218,7 @@ share a row. It runs once at bootstrap and can be re-run.
 | `verisure` | `topic` | `value` (text) | telegraf-cloud |
 | `electricity` | `source`, `resolution` | `kwh` | `datahub-import.py` (through tsdb-relay) |
 | `nordpool_price` | `id` | `price` (c/kWh incl. VAT) | nordpool-mqtt, `spot-price-backfill.py` (through tsdb-relay) |
+| `water_meter_reading` (plain table) | | `m3` | by hand |
 
 - Telegraf adds a column when a device reports a new field, typed by its first value. If a later value has another
   type, Telegraf drops that batch for this table, so convert such a field before it reaches the output. The

@@ -98,6 +98,12 @@ CALL tsdb_table('electricity', 'source text NOT NULL, resolution text NOT NULL, 
 CALL tsdb_table('nordpool_price', 'id text NOT NULL, price double precision',
   '90 days', 'id', NULL, 'id');
 
+-- Full water meter readings in m³, entered by hand (docs/monitoring.md). The camera reads only the dials below 1 m³.
+CREATE TABLE IF NOT EXISTS water_meter_reading (
+  time timestamptz PRIMARY KEY,
+  m3 double precision NOT NULL
+);
+
 RESET ROLE;
 
 -- Grafana reads everything, including tables Telegraf creates later.

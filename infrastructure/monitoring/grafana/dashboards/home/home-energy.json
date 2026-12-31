@@ -2649,6 +2649,72 @@
    "panels": []
   },
   {
+   "type": "stat",
+   "title": "Water meter",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT max(d.time) AS time,\n       floor(max(r.m3)) + count(*) FILTER (WHERE d.litres - d.previous < -500)\n         - count(*) FILTER (WHERE d.litres - d.previous > 500) + last(d.litres, d.time) / 1000 AS \"Value\"\nFROM (SELECT time, m3 FROM water_meter_reading ORDER BY time DESC LIMIT 1) r\nCROSS JOIN LATERAL (\n  SELECT time, total_consumption AS litres, lag(total_consumption) OVER (ORDER BY time) AS previous\n  FROM mqtt_consumer\n  WHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND total_consumption IS NOT NULL\n    AND time >= r.time) d\nHAVING count(*) > 0",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "m3",
+     "decimals": 3,
+     "displayName": "Reading",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#3987e5",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "graphMode": "none",
+    "colorMode": "value",
+    "textMode": "value",
+    "justifyMode": "auto",
+    "orientation": "auto",
+    "wideLayout": true,
+    "showPercentChange": false
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "The full meter reading: the camera's litres plus whole m³ counted since the last reading entered by hand (docs/monitoring.md).",
+   "id": 34,
+   "gridPos": {
+    "h": 8,
+    "w": 4,
+    "x": 0,
+    "y": 78
+   }
+  },
+  {
    "type": "timeseries",
    "title": "Water per hour",
    "targets": [
@@ -2711,11 +2777,11 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 34,
+   "id": 35,
    "gridPos": {
     "h": 8,
-    "w": 12,
-    "x": 0,
+    "w": 8,
+    "x": 4,
     "y": 78
    }
   },
@@ -2783,7 +2849,7 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 35,
+   "id": 36,
    "gridPos": {
     "h": 8,
     "w": 6,
@@ -2872,7 +2938,7 @@
    },
    "description": "Water used between 02:00 and 05:00. A few litres every night points at a running toilet or a dripping tap.",
    "timeFrom": "60d",
-   "id": 36,
+   "id": 37,
    "gridPos": {
     "h": 8,
     "w": 6,
