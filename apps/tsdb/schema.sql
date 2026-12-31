@@ -98,6 +98,17 @@ CALL tsdb_table('electricity', 'source text NOT NULL, resolution text NOT NULL, 
 CALL tsdb_table('nordpool_price', 'id text NOT NULL, price double precision',
   '90 days', 'id', NULL, 'id');
 
+-- Air conditioner (apps/melcloud-poller). The daily kWh are re-sent until they are final. ac_daily is MELCloud history
+-- loaded once: mean temperatures and hours per mode for the days before `ac` starts.
+CALL tsdb_table('ac', 'device text, mode text, power boolean, room_temperature double precision, '
+  'set_temperature double precision', '30 days', 'device', 'device');
+CALL tsdb_table('ac_energy', 'device text NOT NULL, mode text NOT NULL, kwh double precision',
+  '365 days', 'device, mode', NULL, 'device, mode');
+CALL tsdb_table('ac_daily', 'device text NOT NULL, room_temperature double precision, set_temperature double precision, '
+  'hours_heat double precision, hours_cool double precision, hours_dry double precision, '
+  'hours_fan double precision, hours_auto double precision',
+  '365 days', 'device', NULL, 'device');
+
 -- Full water meter readings in m³, entered by hand (docs/monitoring.md). The camera reads only the dials below 1 m³.
 CREATE TABLE IF NOT EXISTS water_meter_reading (
   time timestamptz PRIMARY KEY,

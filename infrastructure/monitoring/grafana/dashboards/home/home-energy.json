@@ -2530,15 +2530,148 @@
    }
   },
   {
+   "type": "timeseries",
+   "title": "Air conditioner per month",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT time_bucket('1 month', time, 'Europe/Helsinki') AS time,\n       CASE mode WHEN 'cool' THEN 'Cooling' WHEN 'dry' THEN 'Drying' WHEN 'heat' THEN 'Heating' ELSE 'Other' END AS series,\n       sum(kwh) AS \"Value\"\nFROM ac_energy WHERE $__timeFilter(time) GROUP BY 1, 2 HAVING sum(kwh) > 0 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "lineInterpolation": "linear",
+      "showPoints": "never",
+      "spanNulls": false,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": false
+     },
+     "unit": "kwatth",
+     "decimals": 1,
+     "displayName": "${__field.labels.series}",
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cooling"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Drying"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#199e70"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Heating"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Other"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#7d7d7d"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "The unit's own energy report from MELCloud, since July 2022, in steps of 0.1 kWh.",
+   "timeFrom": "5y",
+   "id": 31,
+   "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 92
+   }
+  },
+  {
    "type": "row",
    "title": "Finnish grid (Fingrid)",
    "collapsed": false,
-   "id": 31,
+   "id": 32,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 92
+    "y": 100
    },
    "panels": []
   },
@@ -2607,12 +2740,12 @@
     "uid": "tsdb"
    },
    "description": "Grams of CO₂ per kWh of electricity consumed in Finland, including imports (Fingrid, 3 min).",
-   "id": 32,
+   "id": 33,
    "gridPos": {
     "h": 5,
     "w": 4,
     "x": 0,
-    "y": 93
+    "y": 101
    }
   },
   {
@@ -2747,12 +2880,12 @@
     "uid": "tsdb"
    },
    "description": "Fingrid's power system state and electricity shortage status.",
-   "id": 33,
+   "id": 34,
    "gridPos": {
     "h": 5,
     "w": 8,
     "x": 4,
-    "y": 93
+    "y": 101
    }
   },
   {
@@ -2812,12 +2945,12 @@
     "uid": "tsdb"
    },
    "description": "Metered use each hour times that hour's CO₂ intensity of consumption.",
-   "id": 34,
+   "id": 35,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 12,
-    "y": 93
+    "y": 101
    }
   },
   {
@@ -2877,12 +3010,12 @@
     "uid": "tsdb"
    },
    "description": "Positive: Finland imports electricity; negative: exports.",
-   "id": 35,
+   "id": 36,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 18,
-    "y": 93
+    "y": 101
    }
   },
   {
@@ -3020,12 +3153,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "7d",
-   "id": 36,
+   "id": 37,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 98
+    "y": 106
    }
   },
   {
@@ -3122,12 +3255,12 @@
    },
    "description": "gCO₂/kWh. Consumed includes imports.",
    "timeFrom": "7d",
-   "id": 37,
+   "id": 38,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 98
+    "y": 106
    }
   },
   {
@@ -3195,24 +3328,24 @@
    },
    "description": "The Finnish grid got much cleaner after Olkiluoto 3 and the wind build-out: similar use, a third of the emissions.",
    "timeFrom": "6y",
-   "id": 38,
+   "id": 39,
    "gridPos": {
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 106
+    "y": 114
    }
   },
   {
    "type": "row",
    "title": "Water",
    "collapsed": false,
-   "id": 39,
+   "id": 40,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 113
+    "y": 121
    },
    "panels": []
   },
@@ -3274,12 +3407,12 @@
     "uid": "tsdb"
    },
    "description": "The full meter reading: the camera's litres plus whole m³ counted since the last reading entered by hand (docs/monitoring.md).",
-   "id": 40,
+   "id": 41,
    "gridPos": {
     "h": 8,
     "w": 4,
     "x": 0,
-    "y": 114
+    "y": 122
    }
   },
   {
@@ -3345,12 +3478,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 41,
+   "id": 42,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 4,
-    "y": 114
+    "y": 122
    }
   },
   {
@@ -3417,12 +3550,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 42,
+   "id": 43,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 12,
-    "y": 114
+    "y": 122
    }
   },
   {
@@ -3506,12 +3639,12 @@
    },
    "description": "Water used between 02:00 and 05:00. A few litres every night points at a running toilet or a dripping tap.",
    "timeFrom": "60d",
-   "id": 43,
+   "id": 44,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 114
+    "y": 122
    }
   }
  ]

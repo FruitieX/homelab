@@ -140,6 +140,14 @@ in which more than 500 L was used, or gets slow, read the meter (the device's we
 dials are well away from zero, and add a row in `psql -d tsdb`:
 `SET ROLE tsdb; INSERT INTO water_meter_reading VALUES (now(), <m³>);`
 
+**The air conditioner** is read from the MELCloud cloud API by
+[melcloud-poller](https://github.com/FruitieX/melcloud-poller) (`apps/melcloud-poller`, read-only, login in its
+`secret.sops.yaml`): the state every 5 minutes (`ac`), and the unit's own energy report per day and mode every
+6 hours, in steps of 0.1 kWh (`ac_energy`, from 2022-07-26). `ac` has no rows while the unit is offline, because
+MELCloud keeps serving the last values. `ac_daily` holds MELCloud's daily mean temperatures and hours per mode up to
+2026-12-30, loaded once. To fill a gap in the energy after a long outage, run
+`kubectl exec deploy/melcloud-poller -- melcloud-poller backfill 2026-01-01`.
+
 **Lights** have no meters, so the energy dashboard estimates them from logged on-time and brightness (`lights()` in
 `home.py`, continuous aggregate `light_hourly`) and the watts per light in table `light_power`. Most Hue values come
 from [Powercalc](https://github.com/bramstroker/homeassistant-powercalc)'s measured profiles (mean of white and
@@ -224,6 +232,9 @@ share a row. It runs once at bootstrap and can be re-run.
 | `verisure` | `topic` | `value` (text) | telegraf-cloud |
 | `electricity` | `source`, `resolution` | `kwh` | `datahub-import.py` (through tsdb-relay) |
 | `nordpool_price` | `id` | `price` (c/kWh incl. VAT) | nordpool-mqtt, `spot-price-backfill.py` (through tsdb-relay) |
+| `ac` | `device` | `power`, `mode` (text), `room_temperature`, `set_temperature` | melcloud-poller (through tsdb-relay) |
+| `ac_energy` | `device`, `mode` | `kwh` (per Helsinki day) | melcloud-poller (through tsdb-relay) |
+| `ac_daily` | `device` | `room_temperature`, `set_temperature` (means), `hours_heat`, `hours_cool`, `hours_dry`, `hours_fan`, `hours_auto` | loaded once from MELCloud |
 | `water_meter_reading` (plain table) | | `m3` | by hand |
 | `light_power` (plain table) | `integration_id`, `device_id`, `model` | `standby_w`, `base_w`, `max_w` | by hand |
 | `light_hourly` (continuous aggregate of `mqtt_consumer`) | `integration_id`, `device_id` | `n`, `on_share`, `level` | hourly policy |
@@ -239,12 +250,12 @@ share a row. It runs once at bootstrap and can be re-run.
   (`mqtt_consumer`: `integration_id, device_id`) and ordered by `time DESC`; `chunk_compression_stats('mqtt_consumer')`
   shows about 40× less space. Chunks are a day for `mqtt_consumer` and up to a year for the small tables. Nothing
   expires.
-- **Re-sent points replace old ones.** FMI, Fingrid, Datahub and Nord Pool writers send the same point again (FMI
-  returns the last hours on every fetch, the forecast is rewritten hourly, Datahub exports overlap). InfluxDB
+- **Re-sent points replace old ones.** FMI, Fingrid, Datahub, Nord Pool and MELCloud energy writers send the same point
+  again (FMI returns the last hours on every fetch, the forecast is rewritten hourly, Datahub exports overlap). InfluxDB
   overwrote such points; here the `replace_point` trigger on those tables deletes the stored row with the same tags
   and time first. It is a trigger, not a unique index plus `ON CONFLICT`, because Telegraf can't send
   `ON CONFLICT` and TimescaleDB checks unique indexes on compressed chunks before triggers run. The append-only
-  tables (`mqtt_consumer`, `esphome*`, `nibe*`, `verisure`) have none.
+  tables (`mqtt_consumer`, `esphome*`, `nibe*`, `verisure`, `ac`) have none.
 
 ### Writers
 

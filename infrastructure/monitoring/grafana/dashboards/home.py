@@ -507,6 +507,16 @@ SELECT time_bucket('1 month', time, {HEL}) AS time, count(*) AS "Value" FROM ({s
                      desc="Counted from the upstairs bathroom warming up, since September 2024. Before that, from evening peaks "
                           "in the house meter, where the heat pump's electric heater adds false ones in hard frost."), 12, 10)
 
+    d.add(timeseries("Air conditioner per month", [tsdb(f'''
+SELECT time_bucket('1 month', time, {HEL}) AS time,
+       CASE mode WHEN 'cool' THEN 'Cooling' WHEN 'dry' THEN 'Drying' WHEN 'heat' THEN 'Heating' ELSE 'Other' END AS series,
+       sum(kwh) AS "Value"
+FROM ac_energy WHERE {where(RANGE)} GROUP BY 1, 2 HAVING sum(kwh) > 0 ORDER BY 1''')],
+                     unit="kwatth", decimals=1, bars=True, stack=True, display_name="${__field.labels.series}",
+                     time_from="5y", overrides=fixed_colors({"Cooling": SLOTS[0], "Drying": SLOTS[2], "Heating": SLOTS[1],
+                                                             "Other": MUTED}),
+                     desc="The unit's own energy report from MELCloud, since July 2022, in steps of 0.1 kWh."), 24, 8)
+
     d.row("Finnish grid (Fingrid)")
     d.add(stat("CO₂ now", [tsdb(fingrid_now({"co2_consumption": "Consumed"}))], unit="suffix: g/kWh", decimals=0,
                graph=False, thr=thresholds(GOOD, (50, WARN), (100, BAD)),
@@ -600,6 +610,17 @@ WHERE "Value" IS NOT NULL ORDER BY 1''')],
                      color={"mode": "fixed", "fixedColor": SLOTS[0]},
                      desc="What outdoor air becomes once warmed indoors: when this is low, ventilation "
                           "dries the house out and a humidifier helps."), 8, 8)
+
+    d.add(timeseries("Air conditioner", [tsdb(f'''
+SELECT {bucket(None)}, avg(room_temperature) AS "Room", avg(set_temperature) FILTER (WHERE power) AS "Target while on"
+FROM (SELECT time, room_temperature, set_temperature, power FROM ac
+      UNION ALL
+      SELECT time, room_temperature, set_temperature, hours_heat + hours_cool + hours_dry + hours_fan + hours_auto > 0
+      FROM ac_daily) a
+WHERE {where(RANGE)} GROUP BY 1 ORDER BY 1''')], unit="celsius", decimals=1, fill=0,
+                     overrides=fixed_colors({"Room": SLOTS[0], "Target while on": SLOTS[1]}),
+                     desc="From MELCloud every 5 minutes, daily means before 2027. The room temperature is measured at the indoor unit, near the "
+                          "ceiling. The target shows only while the unit is on."), 24, 7)
 
     d.row("Outdoors")
     d.add(timeseries("Temperature", [tsdb(ble("tempc", OUTDOOR))], unit="celsius", decimals=1, fill=0,

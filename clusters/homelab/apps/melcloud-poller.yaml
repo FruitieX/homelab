@@ -1,0 +1,20 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: melcloud-poller
+spec:
+  interval: 30m
+  timeout: 3m
+  retryInterval: 10s
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/melcloud-poller
+  prune: true
+  wait: true
+  dependsOn:
+    - name: tsdb
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-gpg

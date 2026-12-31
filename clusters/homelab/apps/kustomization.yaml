@@ -16,6 +16,7 @@ resources:
   - stretch.yaml
   - ingress-proxy.yaml
   - lifx-mqtt.yaml
+  - melcloud-poller.yaml
   - tuya-mqtt.yaml
   - glimmer.yaml
   - nordpool-mqtt.yaml

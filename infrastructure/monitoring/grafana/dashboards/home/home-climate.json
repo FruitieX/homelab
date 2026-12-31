@@ -824,15 +824,116 @@
    }
   },
   {
+   "type": "timeseries",
+   "title": "Air conditioner",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT $__timeGroupAlias(time, $__interval), avg(room_temperature) AS \"Room\", avg(set_temperature) FILTER (WHERE power) AS \"Target while on\"\nFROM (SELECT time, room_temperature, set_temperature, power FROM ac\n      UNION ALL\n      SELECT time, room_temperature, set_temperature, hours_heat + hours_cool + hours_dry + hours_fan + hours_auto > 0\n      FROM ac_daily) a\nWHERE $__timeFilter(time) GROUP BY 1 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "lineInterpolation": "smooth",
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": 3600000
+     },
+     "unit": "celsius",
+     "decimals": 1,
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Room"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Target while on"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "From MELCloud every 5 minutes, daily means before 2027. The room temperature is measured at the indoor unit, near the ceiling. The target shows only while the unit is on.",
+   "id": 10,
+   "gridPos": {
+    "h": 7,
+    "w": 24,
+    "x": 0,
+    "y": 23
+   }
+  },
+  {
    "type": "row",
    "title": "Outdoors",
    "collapsed": false,
-   "id": 10,
+   "id": 11,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 23
+    "y": 30
    },
    "panels": []
   },
@@ -993,12 +1094,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 11,
+   "id": 12,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 24
+    "y": 31
    }
   },
   {
@@ -1106,24 +1207,24 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 12,
+   "id": 13,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 24
+    "y": 31
    }
   },
   {
    "type": "row",
    "title": "Weather (FMI)",
    "collapsed": false,
-   "id": 13,
+   "id": 14,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 32
+    "y": 39
    },
    "panels": []
   },
@@ -1200,12 +1301,12 @@
     "uid": "tsdb"
    },
    "description": "The Finnish Meteorological Institute's forecast for home, updated hourly.",
-   "id": 14,
+   "id": 15,
    "gridPos": {
     "h": 7,
     "w": 16,
     "x": 0,
-    "y": 33
+    "y": 40
    }
   },
   {
@@ -1264,12 +1365,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 15,
+   "id": 16,
    "gridPos": {
     "h": 7,
     "w": 8,
     "x": 16,
-    "y": 33
+    "y": 40
    }
   },
   {
@@ -1377,12 +1478,12 @@
     "uid": "tsdb"
    },
    "description": "The front-yard SwitchBot next to the nearest official station, about 4 km away. Sun on the sensor shows up as afternoon peaks.",
-   "id": 16,
+   "id": 17,
    "gridPos": {
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 40
+    "y": 47
    }
   },
   {
@@ -1478,12 +1579,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 17,
+   "id": 18,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 12,
-    "y": 40
+    "y": 47
    }
   },
   {
@@ -1550,12 +1651,12 @@
     "uid": "tsdb"
    },
    "description": "Hourly precipitation at the station.",
-   "id": 18,
+   "id": 19,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 40
+    "y": 47
    }
   }
  ]

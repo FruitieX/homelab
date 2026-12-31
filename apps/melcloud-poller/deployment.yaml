@@ -1,0 +1,60 @@
+# Reads the air conditioner from the MELCloud cloud API (https://github.com/FruitieX/melcloud-poller) and
+# writes to TimescaleDB through tsdb-relay (docs/monitoring.md). Read-only: it never changes the unit's settings.
+# CI updates the image digest here on pushes to main.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: melcloud-poller
+  namespace: default
+  annotations:
+    secret.reloader.stakater.com/reload: "melcloud-poller,tsdb-relay"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: melcloud-poller
+  template:
+    metadata:
+      labels:
+        app: melcloud-poller
+    spec:
+      priorityClassName: homelab-home
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-credentials
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: melcloud-poller
+          image: ghcr.io/fruitiex/melcloud-poller:main@sha256:54d37978a4514cf5871bfba3782e89df1719e8673026d51b8c2fd212f158806c
+          env:
+            - name: TIMEZONE
+              value: Europe/Helsinki
+            - name: INFLUXDB_URL
+              value: http://tsdb-relay.default.svc:8086
+            - name: INFLUXDB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: tsdb-relay
+                  key: RELAY_TOKEN
+          # MELCLOUD_EMAIL and MELCLOUD_PASSWORD
+          envFrom:
+            - secretRef:
+                name: melcloud-poller
+          resources:
+            requests:
+              cpu: 1m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
