@@ -1,7 +1,7 @@
 """Home dashboards: energy & water, climate, devices (TimescaleDB tsdb)."""
 
 from lib import (BAD, GOOD, HEL, MONTH, MUTED, RANGE, SLOTS, TODAY, WARN, Dashboard, agg, barchart, bargauge,
-                 bucket, by_name, fixed_colors, in_list, latest, lit, organize, reduce_rows, since, stat,
+                 bucket, by_name, fixed_colors, in_list, latest, lit, organize, prom, reduce_rows, since, stat,
                  state_timeline, status_history, table, thresholds, timeseries, tsdb, value_map, values, where)
 
 # SwitchBot BLE sensors (device_id -> place). Unlisted ids are neighbours'.
@@ -477,6 +477,13 @@ GROUP BY 1 ORDER BY 1''')],
                           "heat pump, the plugs, the lights and the sauna. Always on is the level of the day's quietest hours (homelab, "
                           "network, standby); other is what comes on top (cooking, laundry, TV). "
                           "Heat pump history starts 2026-10-27."), 24, 9)
+    d.add(timeseries("Homelab power (estimate)", [
+        prom("1.1 * max by (host) (avg_over_time(node_hwmon_power_watt[15m])) + 10", legend="{{host}}"),
+        prom('15 * max by (host) (up{job="proxmox-node", host="mulberry"})', legend="{{host}}"),
+        prom("vector(42)", legend="NAS"), prom("vector(55)", legend="Network")],
+                     unit="watt", stack=True, fill=40, gradient="none", decimals=0, legend="right", legend_calcs=["mean"],
+                     desc="Rough: hosts with a power sensor are chip power + 10 % + 10 W for the rest of the machine. "
+                          "mulberry, the NAS and the network gear are fixed guesses. Part of \"Always on, not measured\"."), 24, 8)
     d.add(timeseries("Electricity cost per month", [tsdb(electricity_cost("1 month"))],
                      unit="currencyEUR", bars=True, decimals=0, display_name="Cost", time_from="6y",
                      color={"mode": "fixed", "fixedColor": SLOTS[1]},

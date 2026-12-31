@@ -2158,6 +2158,111 @@
   },
   {
    "type": "timeseries",
+   "title": "Homelab power (estimate)",
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "1.1 * max by (host) (avg_over_time(node_hwmon_power_watt[15m])) + 10",
+     "legendFormat": "{{host}}",
+     "range": true,
+     "instant": false,
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "15 * max by (host) (up{job=\"proxmox-node\", host=\"mulberry\"})",
+     "legendFormat": "{{host}}",
+     "range": true,
+     "instant": false,
+     "refId": "B"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "vector(42)",
+     "legendFormat": "NAS",
+     "range": true,
+     "instant": false,
+     "refId": "C"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "vector(55)",
+     "legendFormat": "Network",
+     "range": true,
+     "instant": false,
+     "refId": "D"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 40,
+      "gradientMode": "none",
+      "lineInterpolation": "smooth",
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": 3600000
+     },
+     "unit": "watt",
+     "decimals": 0,
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "mean"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "description": "Rough: hosts with a power sensor are chip power + 10 % + 10 W for the rest of the machine. mulberry, the NAS and the network gear are fixed guesses. Part of \"Always on, not measured\".",
+   "id": 26,
+   "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 65
+   }
+  },
+  {
+   "type": "timeseries",
    "title": "Electricity cost per month",
    "targets": [
     {
@@ -2221,12 +2326,12 @@
    },
    "description": "Hourly metered use at that hour's spot price incl. VAT, also for months when the contract was something else. Without margin, transfer and electricity tax.",
    "timeFrom": "6y",
-   "id": 26,
+   "id": 27,
    "gridPos": {
     "h": 9,
     "w": 12,
     "x": 0,
-    "y": 65
+    "y": 73
    }
   },
   {
@@ -2276,12 +2381,12 @@
     "uid": "tsdb"
    },
    "description": "Mean kWh per day by outdoor temperature. Read across a row: a rise means the house uses more in the same weather. Bands with few days are noisy.",
-   "id": 27,
+   "id": 28,
    "gridPos": {
     "h": 9,
     "w": 12,
     "x": 12,
-    "y": 65
+    "y": 73
    }
   },
   {
@@ -2344,12 +2449,12 @@
     "uid": "tsdb"
    },
    "description": "Estimated from on-time and brightness, standby included. Hue watts are Powercalc's measurements; light strips, GX53, LIFX and Twinkly are guesses (docs/monitoring.md).",
-   "id": 28,
+   "id": 29,
    "gridPos": {
     "h": 10,
     "w": 12,
     "x": 0,
-    "y": 74
+    "y": 82
    }
   },
   {
@@ -2416,24 +2521,24 @@
    },
    "description": "Counted from the upstairs bathroom warming up, since September 2024. Before that, from evening peaks in the house meter, where the heat pump's electric heater adds false ones in hard frost.",
    "timeFrom": "6y",
-   "id": 29,
+   "id": 30,
    "gridPos": {
     "h": 10,
     "w": 12,
     "x": 12,
-    "y": 74
+    "y": 82
    }
   },
   {
    "type": "row",
    "title": "Finnish grid (Fingrid)",
    "collapsed": false,
-   "id": 30,
+   "id": 31,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 84
+    "y": 92
    },
    "panels": []
   },
@@ -2502,12 +2607,12 @@
     "uid": "tsdb"
    },
    "description": "Grams of CO₂ per kWh of electricity consumed in Finland, including imports (Fingrid, 3 min).",
-   "id": 31,
+   "id": 32,
    "gridPos": {
     "h": 5,
     "w": 4,
     "x": 0,
-    "y": 85
+    "y": 93
    }
   },
   {
@@ -2642,12 +2747,12 @@
     "uid": "tsdb"
    },
    "description": "Fingrid's power system state and electricity shortage status.",
-   "id": 32,
+   "id": 33,
    "gridPos": {
     "h": 5,
     "w": 8,
     "x": 4,
-    "y": 85
+    "y": 93
    }
   },
   {
@@ -2707,12 +2812,12 @@
     "uid": "tsdb"
    },
    "description": "Metered use each hour times that hour's CO₂ intensity of consumption.",
-   "id": 33,
+   "id": 34,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 12,
-    "y": 85
+    "y": 93
    }
   },
   {
@@ -2772,12 +2877,12 @@
     "uid": "tsdb"
    },
    "description": "Positive: Finland imports electricity; negative: exports.",
-   "id": 34,
+   "id": 35,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 18,
-    "y": 85
+    "y": 93
    }
   },
   {
@@ -2915,12 +3020,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "7d",
-   "id": 35,
+   "id": 36,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 90
+    "y": 98
    }
   },
   {
@@ -3017,12 +3122,12 @@
    },
    "description": "gCO₂/kWh. Consumed includes imports.",
    "timeFrom": "7d",
-   "id": 36,
+   "id": 37,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 90
+    "y": 98
    }
   },
   {
@@ -3090,24 +3195,24 @@
    },
    "description": "The Finnish grid got much cleaner after Olkiluoto 3 and the wind build-out: similar use, a third of the emissions.",
    "timeFrom": "6y",
-   "id": 37,
+   "id": 38,
    "gridPos": {
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 98
+    "y": 106
    }
   },
   {
    "type": "row",
    "title": "Water",
    "collapsed": false,
-   "id": 38,
+   "id": 39,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 105
+    "y": 113
    },
    "panels": []
   },
@@ -3169,12 +3274,12 @@
     "uid": "tsdb"
    },
    "description": "The full meter reading: the camera's litres plus whole m³ counted since the last reading entered by hand (docs/monitoring.md).",
-   "id": 39,
+   "id": 40,
    "gridPos": {
     "h": 8,
     "w": 4,
     "x": 0,
-    "y": 106
+    "y": 114
    }
   },
   {
@@ -3240,12 +3345,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 40,
+   "id": 41,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 4,
-    "y": 106
+    "y": 114
    }
   },
   {
@@ -3312,12 +3417,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 41,
+   "id": 42,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 12,
-    "y": 106
+    "y": 114
    }
   },
   {
@@ -3401,12 +3506,12 @@
    },
    "description": "Water used between 02:00 and 05:00. A few litres every night points at a running toilet or a dripping tap.",
    "timeFrom": "60d",
-   "id": 42,
+   "id": 43,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 106
+    "y": 114
    }
   }
  ]
