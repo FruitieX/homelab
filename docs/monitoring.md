@@ -140,6 +140,12 @@ in which more than 500 L was used, or gets slow, read the meter (the device's we
 dials are well away from zero, and add a row in `psql -d tsdb`:
 `SET ROLE tsdb; INSERT INTO water_meter_reading VALUES (now(), <m³>);`
 
+**Lights** have no meters, so the energy dashboard estimates them from logged on-time and brightness (`lights()` in
+`home.py`, continuous aggregate `light_hourly`) and the watts per light in table `light_power`. Most Hue values come
+from [Powercalc](https://github.com/bramstroker/homeassistant-powercalc)'s measured profiles (mean of white and
+colour); power follows brightness^2.2, so half brightness is about a quarter of full power. The indoor Hue light
+strips, Lily XL spots, GX53, LIFX and Twinkly values are guesses. A new light counts once it has a row there.
+
 The heat pump dashboard's shower estimate uses constants in `heatpump.py`. They come from the water meter
 history: evening showers run about 4.8 L/min for 13–15 minutes. Re-measure them if the shower head changes.
 
@@ -219,6 +225,8 @@ share a row. It runs once at bootstrap and can be re-run.
 | `electricity` | `source`, `resolution` | `kwh` | `datahub-import.py` (through tsdb-relay) |
 | `nordpool_price` | `id` | `price` (c/kWh incl. VAT) | nordpool-mqtt, `spot-price-backfill.py` (through tsdb-relay) |
 | `water_meter_reading` (plain table) | | `m3` | by hand |
+| `light_power` (plain table) | `integration_id`, `device_id`, `model` | `standby_w`, `base_w`, `max_w` | by hand |
+| `light_hourly` (continuous aggregate of `mqtt_consumer`) | `integration_id`, `device_id` | `n`, `on_share`, `level` | hourly policy |
 
 - Telegraf adds a column when a device reports a new field, typed by its first value. If a later value has another
   type, Telegraf drops that batch for this table, so convert such a field before it reaches the output. The

@@ -1970,7 +1970,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "WITH hours AS (\n  SELECT e.time, e.kwh, n.pump, n.heater, p.pc, p.plugs\n  FROM electricity e\n  JOIN (SELECT time_bucket('1 hour', time) AS time, avg(value) FILTER (WHERE id = '32486') AS pump,\n               avg(value) FILTER (WHERE id = '43084') AS heater\n        FROM nibe WHERE id IN ('32486', '43084') AND $__timeFilter(time) GROUP BY 1) n USING (time)\n  LEFT JOIN (SELECT time, sum(\"Value\") FILTER (WHERE device = 'PC') / 1000 AS pc,\n                    sum(\"Value\") FILTER (WHERE device <> 'PC') / 1000 AS plugs\n             FROM (\nSELECT time_bucket('1 hour', time) AS time, name AS device, avg(raw_19) / 10.0 AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id = 'tuya' AND raw_19 IS NOT NULL AND $__timeFilter(time)\nGROUP BY 1, 2 ORDER BY 1) w GROUP BY 1) p USING (time)\n  WHERE $__timeFilter(e.time) AND n.pump IS NOT NULL),\ndays AS (\n  SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, sum(kwh) AS house, sum(pump) AS pump,\n         coalesce(sum(heater), 0) AS heater, coalesce(sum(pc), 0) AS pc, coalesce(sum(plugs), 0) AS plugs\n  FROM hours GROUP BY 1 HAVING count(*) >= 23)\nSELECT time, series, v AS \"Value\"\nFROM days CROSS JOIN LATERAL (VALUES\n  (1, 'Heat pump', pump - heater), (2, 'Electric heater', heater), (3, 'PC', pc), (4, 'Other plugs', plugs),\n  (5, 'Not measured', house - pump - pc - plugs)) s(n, series, v)\nORDER BY time, n",
+     "rawSql": "WITH hours AS (\n  SELECT e.time, e.kwh, n.pump, n.heater, p.pc, p.plugs\n  FROM electricity e\n  JOIN (SELECT time_bucket('1 hour', time) AS time, avg(value) FILTER (WHERE id = '32486') AS pump,\n               avg(value) FILTER (WHERE id = '43084') AS heater\n        FROM nibe WHERE id IN ('32486', '43084') AND $__timeFilter(time) GROUP BY 1) n USING (time)\n  LEFT JOIN (SELECT time, sum(\"Value\") FILTER (WHERE device = 'PC') / 1000 AS pc,\n                    sum(\"Value\") FILTER (WHERE device <> 'PC') / 1000 AS plugs\n             FROM (\nSELECT time_bucket('1 hour', time) AS time, name AS device, avg(raw_19) / 10.0 AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id = 'tuya' AND raw_19 IS NOT NULL AND $__timeFilter(time)\nGROUP BY 1, 2 ORDER BY 1) w GROUP BY 1) p USING (time)\n  WHERE $__timeFilter(e.time) AND n.pump IS NOT NULL),\ndays AS (\n  SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, sum(kwh) AS house, sum(pump) AS pump,\n         coalesce(sum(heater), 0) AS heater, coalesce(sum(pc), 0) AS pc, coalesce(sum(plugs), 0) AS plugs\n  FROM hours GROUP BY 1 HAVING count(*) >= 23),\nlight AS (SELECT time, sum(\"Value\") AS lights FROM (\nWITH days AS (\n  SELECT DISTINCT time_bucket('1 day', time, 'Europe/Helsinki') AS time FROM light_hourly WHERE $__timeFilter(time)),\nused AS (\n  SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, integration_id, device_id,\n         sum(on_share * share) AS on_h, sum(level * share) AS level_h\n  FROM (SELECT *, CASE WHEN integration_id = 'zigbee2mqtt' THEN 1 ELSE least(n / 55.0, 1) END AS share\n        FROM light_hourly WHERE $__timeFilter(time)) h\n  GROUP BY 1, 2, 3\n  UNION ALL\n  SELECT time_bucket('1 day', time, 'Europe/Helsinki'), 'esphome', device_id, sum(h) FILTER (WHERE state = 'ON'),\n         sum(h * power(least(brightness / 255.0, 1), 2.2)) FILTER (WHERE state = 'ON')\n  FROM (SELECT time, device_id, state, brightness, extract(epoch FROM least(\n                 lead(time, 1, now()) OVER (PARTITION BY device_id ORDER BY time), time + interval '1 day') - time) / 3600 AS h\n        FROM mqtt_consumer WHERE integration_id = 'esphome' AND state IS NOT NULL AND $__timeFilter(time)) s\n  GROUP BY 1, 3)\nSELECT d.time, p.device_id AS light,\n       (24 * p.standby_w + coalesce(u.on_h, 0) * (p.base_w - p.standby_w)\n        + coalesce(u.level_h, 0) * (p.max_w - p.base_w)) / 1000 AS \"Value\"\nFROM days d CROSS JOIN light_power p LEFT JOIN used u USING (time, integration_id, device_id)) l GROUP BY 1)\nSELECT time, series, v AS \"Value\"\nFROM days JOIN light USING (time) CROSS JOIN LATERAL (VALUES\n  (1, 'Heat pump', pump - heater), (2, 'Electric heater', heater), (3, 'PC', pc), (4, 'Other plugs', plugs),\n  (5, 'Lights (estimate)', lights), (6, 'Not measured', house - pump - pc - plugs - lights)) s(n, series, v)\nORDER BY time, n",
      "format": "time_series",
      "rawQuery": true,
      "editorMode": "code",
@@ -2069,6 +2069,21 @@
      {
       "matcher": {
        "id": "byName",
+       "options": "Lights (estimate)"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9085e9"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
        "options": "Not measured"
       },
       "properties": [
@@ -2101,7 +2116,7 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "description": "Per day, for days with imported Datahub data. \"Not measured\" is the house meter minus the heat pump and the plugs: homelab, cooking, lights, laundry, ventilation. Heat pump history starts 2026-10-27.",
+   "description": "Per day, for days with imported Datahub data. \"Not measured\" is the house meter minus the heat pump, the plugs and the lights: homelab, cooking, sauna, laundry, ventilation. Heat pump history starts 2026-10-27.",
    "timeFrom": "90d",
    "id": 25,
    "gridPos": {
@@ -2240,15 +2255,83 @@
    }
   },
   {
+   "type": "bargauge",
+   "title": "Lights that use the most (last 30 days)",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT light, sum(\"Value\") AS \"Value\"\nFROM (\nWITH days AS (\n  SELECT DISTINCT time_bucket('1 day', time, 'Europe/Helsinki') AS time FROM light_hourly WHERE time > now() - interval '30 days'),\nused AS (\n  SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, integration_id, device_id,\n         sum(on_share * share) AS on_h, sum(level * share) AS level_h\n  FROM (SELECT *, CASE WHEN integration_id = 'zigbee2mqtt' THEN 1 ELSE least(n / 55.0, 1) END AS share\n        FROM light_hourly WHERE time > now() - interval '30 days') h\n  GROUP BY 1, 2, 3\n  UNION ALL\n  SELECT time_bucket('1 day', time, 'Europe/Helsinki'), 'esphome', device_id, sum(h) FILTER (WHERE state = 'ON'),\n         sum(h * power(least(brightness / 255.0, 1), 2.2)) FILTER (WHERE state = 'ON')\n  FROM (SELECT time, device_id, state, brightness, extract(epoch FROM least(\n                 lead(time, 1, now()) OVER (PARTITION BY device_id ORDER BY time), time + interval '1 day') - time) / 3600 AS h\n        FROM mqtt_consumer WHERE integration_id = 'esphome' AND state IS NOT NULL AND time > now() - interval '30 days') s\n  GROUP BY 1, 3)\nSELECT d.time, p.device_id AS light,\n       (24 * p.standby_w + coalesce(u.on_h, 0) * (p.base_w - p.standby_w)\n        + coalesce(u.level_h, 0) * (p.max_w - p.base_w)) / 1000 AS \"Value\"\nFROM days d CROSS JOIN light_power p LEFT JOIN used u USING (time, integration_id, device_id)) l GROUP BY 1 ORDER BY 2 DESC LIMIT 15",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {},
+     "unit": "kwatth",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#9085e9"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#3987e5",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": true
+    },
+    "displayMode": "basic",
+    "orientation": "horizontal",
+    "showUnfilled": true,
+    "valueMode": "color",
+    "namePlacement": "left",
+    "sizing": "auto",
+    "minVizHeight": 12,
+    "minVizWidth": 8,
+    "maxVizHeight": 28
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Estimated from on-time and brightness, standby included. Hue watts are Powercalc's measurements; light strips, GX53, LIFX and Twinkly are guesses (docs/monitoring.md).",
+   "id": 28,
+   "gridPos": {
+    "h": 10,
+    "w": 24,
+    "x": 0,
+    "y": 74
+   }
+  },
+  {
    "type": "row",
    "title": "Finnish grid (Fingrid)",
    "collapsed": false,
-   "id": 28,
+   "id": 29,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 74
+    "y": 84
    },
    "panels": []
   },
@@ -2317,12 +2400,12 @@
     "uid": "tsdb"
    },
    "description": "Grams of CO₂ per kWh of electricity consumed in Finland, including imports (Fingrid, 3 min).",
-   "id": 29,
+   "id": 30,
    "gridPos": {
     "h": 5,
     "w": 4,
     "x": 0,
-    "y": 75
+    "y": 85
    }
   },
   {
@@ -2457,12 +2540,12 @@
     "uid": "tsdb"
    },
    "description": "Fingrid's power system state and electricity shortage status.",
-   "id": 30,
+   "id": 31,
    "gridPos": {
     "h": 5,
     "w": 8,
     "x": 4,
-    "y": 75
+    "y": 85
    }
   },
   {
@@ -2522,12 +2605,12 @@
     "uid": "tsdb"
    },
    "description": "Metered use each hour times that hour's CO₂ intensity of consumption.",
-   "id": 31,
+   "id": 32,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 12,
-    "y": 75
+    "y": 85
    }
   },
   {
@@ -2587,12 +2670,12 @@
     "uid": "tsdb"
    },
    "description": "Positive: Finland imports electricity; negative: exports.",
-   "id": 32,
+   "id": 33,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 18,
-    "y": 75
+    "y": 85
    }
   },
   {
@@ -2730,12 +2813,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "7d",
-   "id": 33,
+   "id": 34,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 80
+    "y": 90
    }
   },
   {
@@ -2832,12 +2915,12 @@
    },
    "description": "gCO₂/kWh. Consumed includes imports.",
    "timeFrom": "7d",
-   "id": 34,
+   "id": 35,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 80
+    "y": 90
    }
   },
   {
@@ -2905,24 +2988,24 @@
    },
    "description": "The Finnish grid got much cleaner after Olkiluoto 3 and the wind build-out: similar use, a third of the emissions.",
    "timeFrom": "6y",
-   "id": 35,
+   "id": 36,
    "gridPos": {
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 88
+    "y": 98
    }
   },
   {
    "type": "row",
    "title": "Water",
    "collapsed": false,
-   "id": 36,
+   "id": 37,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 95
+    "y": 105
    },
    "panels": []
   },
@@ -2984,12 +3067,12 @@
     "uid": "tsdb"
    },
    "description": "The full meter reading: the camera's litres plus whole m³ counted since the last reading entered by hand (docs/monitoring.md).",
-   "id": 37,
+   "id": 38,
    "gridPos": {
     "h": 8,
     "w": 4,
     "x": 0,
-    "y": 96
+    "y": 106
    }
   },
   {
@@ -3055,12 +3138,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 38,
+   "id": 39,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 4,
-    "y": 96
+    "y": 106
    }
   },
   {
@@ -3127,12 +3210,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 39,
+   "id": 40,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 12,
-    "y": 96
+    "y": 106
    }
   },
   {
@@ -3216,12 +3299,12 @@
    },
    "description": "Water used between 02:00 and 05:00. A few litres every night points at a running toilet or a dripping tap.",
    "timeFrom": "60d",
-   "id": 40,
+   "id": 41,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 96
+    "y": 106
    }
   }
  ]

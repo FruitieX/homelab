@@ -104,6 +104,32 @@ CREATE TABLE IF NOT EXISTS water_meter_reading (
   m3 double precision NOT NULL
 );
 
+-- Lights: hourly on-share and light level (0-1, already raised to the bulbs' dimming curve), kept small enough for
+-- dashboards. LIFX and Twinkly lights publish once a minute only while on, so `n` is their time on.
+CREATE MATERIALIZED VIEW IF NOT EXISTS light_hourly WITH (timescaledb.continuous) AS
+SELECT time_bucket('1 hour', time) AS time, integration_id, device_id, count(*) AS n,
+       avg(CASE WHEN state = 'OFF' THEN 0 ELSE 1 END)::double precision AS on_share,
+       avg(CASE WHEN state = 'OFF' THEN 0
+                ELSE power(least(brightness / CASE integration_id WHEN 'zigbee2mqtt' THEN 254.0 ELSE 1.0 END, 1.0), 2.2)
+           END)::double precision AS level
+FROM mqtt_consumer
+WHERE brightness IS NOT NULL AND integration_id IN ('zigbee2mqtt', 'lifx', 'twinkly')
+GROUP BY 1, 2, 3
+WITH NO DATA;
+SELECT add_continuous_aggregate_policy('light_hourly', start_offset => interval '3 days',
+  end_offset => interval '1 hour', schedule_interval => interval '1 hour', if_not_exists => true);
+
+-- Watts per light, entered by hand (docs/monitoring.md): off, on at minimum brightness, on at full brightness.
+CREATE TABLE IF NOT EXISTS light_power (
+  integration_id text NOT NULL,
+  device_id text NOT NULL,
+  model text NOT NULL,
+  standby_w double precision NOT NULL,
+  base_w double precision NOT NULL,
+  max_w double precision NOT NULL,
+  PRIMARY KEY (integration_id, device_id)
+);
+
 RESET ROLE;
 
 -- Grafana reads everything, including tables Telegraf creates later.
