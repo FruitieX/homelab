@@ -183,9 +183,32 @@ SELECT d.time, p.device_id AS light,
 FROM days d CROSS JOIN light_power p LEFT JOIN used u USING (time, integration_id, device_id)'''
 
 
+def sauna(rng=RANGE):
+    """Sauna sessions guessed from the hourly house meter: afternoon and evening peaks over 3 kWh/h above the hours
+    around them, with the kWh above that level. The heat pump is subtracted where its history exists (from
+    2026-10-27); before that its electric heater can pass for a session in hard frost."""
+    return f'''
+SELECT time, kwh AS "Value" FROM (
+  SELECT time, load - base AS peak, load >= before AND load > after AS top,
+         extract(hour FROM time AT TIME ZONE {HEL}) AS hour,
+         (SELECT sum(x - base) FILTER (WHERE x - base > 0.5) FROM unnest(ARRAY[prev, load, next]) x) AS kwh
+  FROM (
+    SELECT time, load, lag(load) OVER w AS prev, lead(load) OVER w AS next,
+           (least(lag(load, 2) OVER w, lag(load, 3) OVER w) + least(lead(load, 2) OVER w, lead(load, 3) OVER w)) / 2 AS base,
+           max(load) OVER (ORDER BY time ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING) AS before,
+           max(load) OVER (ORDER BY time ROWS BETWEEN 1 FOLLOWING AND 3 FOLLOWING) AS after
+    FROM (SELECT e.time, e.kwh - coalesce(n.kw, 0) AS load
+          FROM electricity e LEFT JOIN (
+            SELECT time_bucket('1 hour', time) AS time, avg(value) AS kw
+            FROM nibe WHERE id = '32486' AND {where(rng)} GROUP BY 1) n USING (time)
+          WHERE {where(rng, "e.time")}) l
+    WINDOW w AS (ORDER BY time)) h) p
+WHERE top AND peak > 3 AND kwh > 4 AND hour BETWEEN 15 AND 22'''
+
+
 def electricity_split(rng=RANGE):
     """kWh per Helsinki day by consumer: heat pump (its own meter, table nibe), its electric heater, the plugs,
-    the lights (estimated) and what is left of the house meter. Only days with 24 metered hours (23 when the clocks change)."""
+    the lights and the sauna (both estimated) and what is left of the house meter. Only days with 24 metered hours (23 when the clocks change)."""
     return f'''
 WITH hours AS (
   SELECT e.time, e.kwh, n.pump, n.heater, p.pc, p.plugs
@@ -201,11 +224,13 @@ days AS (
   SELECT time_bucket('1 day', time, {HEL}) AS time, sum(kwh) AS house, sum(pump) AS pump,
          coalesce(sum(heater), 0) AS heater, coalesce(sum(pc), 0) AS pc, coalesce(sum(plugs), 0) AS plugs
   FROM hours GROUP BY 1 HAVING count(*) >= 23),
-light AS (SELECT time, sum("Value") AS lights FROM ({lights(rng)}) l GROUP BY 1)
+light AS (SELECT time, sum("Value") AS lights FROM ({lights(rng)}) l GROUP BY 1),
+steam AS (SELECT time_bucket('1 day', time, {HEL}) AS time, sum("Value") AS sauna FROM ({sauna(rng)}) s GROUP BY 1)
 SELECT time, series, v AS "Value"
-FROM days JOIN light USING (time) CROSS JOIN LATERAL (VALUES
+FROM days JOIN light USING (time) LEFT JOIN steam USING (time) CROSS JOIN LATERAL (VALUES
   (1, 'Heat pump', pump - heater), (2, 'Electric heater', heater), (3, 'PC', pc), (4, 'Other plugs', plugs),
-  (5, 'Lights (estimate)', lights), (6, 'Not measured', house - pump - pc - plugs - lights)) s(n, series, v)
+  (5, 'Lights (estimate)', lights), (6, 'Sauna (estimate)', coalesce(sauna, 0)),
+  (7, 'Not measured', house - pump - pc - plugs - lights - coalesce(sauna, 0))) s(n, series, v)
 ORDER BY time, n'''
 
 
@@ -423,10 +448,10 @@ GROUP BY 1 ORDER BY 1''')],
                      unit="kwatth", bars=True, stack=True, decimals=1, display_name="${__field.labels.series}",
                      time_from="90d", legend="right", legend_calcs=["mean"],
                      overrides=fixed_colors({"Heat pump": SLOTS[0], "Electric heater": SLOTS[1], "PC": SLOTS[2],
-                                             "Other plugs": SLOTS[3], "Lights (estimate)": SLOTS[6],
+                                             "Other plugs": SLOTS[3], "Lights (estimate)": SLOTS[6], "Sauna (estimate)": SLOTS[7],
                                              "Not measured": MUTED}),
                      desc="Per day, for days with imported Datahub data. \"Not measured\" is the house meter minus the "
-                          "heat pump, the plugs and the lights: homelab, cooking, sauna, laundry, ventilation. "
+                          "heat pump, the plugs, the lights and the sauna: homelab, cooking, laundry, ventilation. "
                           "Heat pump history starts 2026-10-27."), 24, 9)
     d.add(timeseries("Electricity cost per month", [tsdb(electricity_cost("1 month"))],
                      unit="currencyEUR", bars=True, decimals=0, display_name="Cost", time_from="6y",
@@ -443,7 +468,13 @@ SELECT light, sum("Value") AS "Value"
 FROM ({lights(since("30 days"))}) l GROUP BY 1 ORDER BY 2 DESC LIMIT 15''', fmt="table")],
                    unit="kwatth", decimals=1, values=True, color={"mode": "fixed", "fixedColor": SLOTS[6]},
                    desc="Estimated from on-time and brightness, standby included. Hue watts are Powercalc's measurements; "
-                        "light strips, GX53, LIFX and Twinkly are guesses (docs/monitoring.md)."), 24, 10)
+                        "light strips, GX53, LIFX and Twinkly are guesses (docs/monitoring.md)."), 12, 10)
+    d.add(timeseries("Sauna sessions per month (estimate)", [tsdb(f'''
+SELECT time_bucket('1 month', time, {HEL}) AS time, count(*) AS "Value" FROM ({sauna()}) s GROUP BY 1 ORDER BY 1''')],
+                     bars=True, decimals=0, display_name="Sessions", time_from="6y",
+                     color={"mode": "fixed", "fixedColor": SLOTS[7]},
+                     desc="Short afternoon and evening peaks of several kW in the hourly house meter. Before the heat pump was "
+                          "logged (2026-10-27), its electric heater adds some false ones in hard frost."), 12, 10)
 
     d.row("Finnish grid (Fingrid)")
     d.add(stat("CO₂ now", [tsdb(fingrid_now({"co2_consumption": "Consumed"}))], unit="suffix: g/kWh", decimals=0,
