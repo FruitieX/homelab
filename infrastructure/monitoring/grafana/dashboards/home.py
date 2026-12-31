@@ -619,7 +619,7 @@ FROM (SELECT time, room_temperature, set_temperature, power FROM ac
       FROM ac_daily) a
 WHERE {where(RANGE)} GROUP BY 1 ORDER BY 1''')], unit="celsius", decimals=1, fill=0,
                      overrides=fixed_colors({"Room": SLOTS[0], "Target while on": SLOTS[1]}),
-                     desc="From MELCloud every 5 minutes, daily means before 2027. The room temperature is measured at the indoor unit, near the "
+                     desc="From MELCloud every 15 minutes, daily means before 2027. The room temperature is measured at the indoor unit, near the "
                           "ceiling. The target shows only while the unit is on."), 24, 7)
 
     d.row("Outdoors")

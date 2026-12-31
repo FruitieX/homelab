@@ -142,9 +142,9 @@ dials are well away from zero, and add a row in `psql -d tsdb`:
 
 **The air conditioner** is read from the MELCloud cloud API by
 [melcloud-poller](https://github.com/FruitieX/melcloud-poller) (`apps/melcloud-poller`, read-only, login in its
-`secret.sops.yaml`): the state every 5 minutes (`ac`), and the unit's own energy report per day and mode every
-6 hours, in steps of 0.1 kWh (`ac_energy`, from 2022-07-26). `ac` has no rows while the unit is offline, because
-MELCloud keeps serving the last values. `ac_daily` holds MELCloud's daily mean temperatures and hours per mode up to
+`secret.sops.yaml`): the state every 15 minutes (`ac`; MELCloud blocks accounts that ask too often), and the unit's own energy report per day and mode every
+6 hours, in steps of 0.1 kWh (`ac_energy`, from 2022-07-26). `ac` rows are stamped with
+the time the unit reported, so there are none while it is offline. `ac_daily` holds MELCloud's daily mean temperatures and hours per mode up to
 2026-12-30, loaded once. To fill a gap in the energy after a long outage, run
 `kubectl exec deploy/melcloud-poller -- melcloud-poller backfill 2026-01-01`.
 

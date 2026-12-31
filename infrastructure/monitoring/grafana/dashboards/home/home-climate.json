@@ -915,7 +915,7 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "description": "From MELCloud every 5 minutes, daily means before 2027. The room temperature is measured at the indoor unit, near the ceiling. The target shows only while the unit is on.",
+   "description": "From MELCloud every 15 minutes, daily means before 2027. The room temperature is measured at the indoor unit, near the ceiling. The target shows only while the unit is on.",
    "id": 10,
    "gridPos": {
     "h": 7,
