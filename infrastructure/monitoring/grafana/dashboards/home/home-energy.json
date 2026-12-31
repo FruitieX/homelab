@@ -1962,15 +1962,293 @@
    }
   },
   {
+   "type": "timeseries",
+   "title": "Where the electricity goes",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH hours AS (\n  SELECT e.time, e.kwh, n.pump, n.heater, p.pc, p.plugs\n  FROM electricity e\n  JOIN (SELECT time_bucket('1 hour', time) AS time, avg(value) FILTER (WHERE id = '32486') AS pump,\n               avg(value) FILTER (WHERE id = '43084') AS heater\n        FROM nibe WHERE id IN ('32486', '43084') AND $__timeFilter(time) GROUP BY 1) n USING (time)\n  LEFT JOIN (SELECT time, sum(\"Value\") FILTER (WHERE device = 'PC') / 1000 AS pc,\n                    sum(\"Value\") FILTER (WHERE device <> 'PC') / 1000 AS plugs\n             FROM (\nSELECT time_bucket('1 hour', time) AS time, name AS device, avg(raw_19) / 10.0 AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id = 'tuya' AND raw_19 IS NOT NULL AND $__timeFilter(time)\nGROUP BY 1, 2 ORDER BY 1) w GROUP BY 1) p USING (time)\n  WHERE $__timeFilter(e.time) AND n.pump IS NOT NULL),\ndays AS (\n  SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, sum(kwh) AS house, sum(pump) AS pump,\n         coalesce(sum(heater), 0) AS heater, coalesce(sum(pc), 0) AS pc, coalesce(sum(plugs), 0) AS plugs\n  FROM hours GROUP BY 1 HAVING count(*) >= 23)\nSELECT time, series, v AS \"Value\"\nFROM days CROSS JOIN LATERAL (VALUES\n  (1, 'Heat pump', pump - heater), (2, 'Electric heater', heater), (3, 'PC', pc), (4, 'Other plugs', plugs),\n  (5, 'Not measured', house - pump - pc - plugs)) s(n, series, v)\nORDER BY time, n",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "lineInterpolation": "linear",
+      "showPoints": "never",
+      "spanNulls": false,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": false
+     },
+     "unit": "kwatth",
+     "decimals": 1,
+     "displayName": "${__field.labels.series}",
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Heat pump"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Electric heater"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "PC"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#199e70"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Other plugs"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#c98500"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Not measured"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#7d7d7d"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "mean"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Per day, for days with imported Datahub data. \"Not measured\" is the house meter minus the heat pump and the plugs: homelab, cooking, lights, laundry, ventilation. Heat pump history starts 2026-10-27.",
+   "timeFrom": "90d",
+   "id": 25,
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 56
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Electricity cost per month",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT time_bucket('1 month', e.time, 'Europe/Helsinki') AS time, sum(e.kwh * p.\"Value\") / 100 AS \"Value\"\nFROM electricity e JOIN (\nSELECT time_bucket('1 hour', time) AS time, avg(price) AS \"Value\"\nFROM nordpool_price WHERE $__timeFilter(time)\nGROUP BY 1 ORDER BY 1) p USING (time)\nWHERE $__timeFilter(e.time) GROUP BY 1 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "lineInterpolation": "linear",
+      "showPoints": "never",
+      "spanNulls": false,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": false
+     },
+     "unit": "currencyEUR",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#d95926"
+     },
+     "displayName": "Cost"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Hourly metered use at that hour's spot price incl. VAT, also for months when the contract was something else. Without margin, transfer and electricity tax.",
+   "timeFrom": "6y",
+   "id": 26,
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 0,
+    "y": 65
+   }
+  },
+  {
+   "type": "table",
+   "title": "Daily use at the same outdoor temperature",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH days AS (\n  SELECT e.time, e.\"Value\" AS kwh, f.value AS t, extract(year FROM e.time AT TIME ZONE 'Europe/Helsinki')::int AS y\n  FROM (\nSELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, 'Used' AS series, sum(kwh) AS \"Value\"\nFROM electricity WHERE time >= '2021-01-01'\nGROUP BY 1 ORDER BY 1) e\n  JOIN (SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, avg(value) AS value\n        FROM fmi_daily WHERE param = 'tday' GROUP BY 1) f USING (time))\nSELECT (floor(t / 5) * 5)::int || ' to ' || (floor(t / 5) * 5 + 5)::int || ' °C' AS \"Outdoor\",\n       avg(kwh) FILTER (WHERE y = 2021) AS \"2021\", avg(kwh) FILTER (WHERE y = 2022) AS \"2022\", avg(kwh) FILTER (WHERE y = 2023) AS \"2023\", avg(kwh) FILTER (WHERE y = 2024) AS \"2024\", avg(kwh) FILTER (WHERE y = 2025) AS \"2025\", avg(kwh) FILTER (WHERE y = 2026) AS \"2026\", avg(kwh) FILTER (WHERE y = 2027) AS \"2027\"\nFROM days GROUP BY floor(t / 5) ORDER BY floor(t / 5)",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "inspect": false
+     },
+     "unit": "kwatth",
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false,
+     "reducer": [
+      "sum"
+     ],
+     "countRows": false,
+     "fields": ""
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Mean kWh per day by outdoor temperature. Read across a row: a rise means the house uses more in the same weather. Bands with few days are noisy.",
+   "id": 27,
+   "gridPos": {
+    "h": 9,
+    "w": 12,
+    "x": 12,
+    "y": 65
+   }
+  },
+  {
    "type": "row",
    "title": "Finnish grid (Fingrid)",
    "collapsed": false,
-   "id": 25,
+   "id": 28,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 56
+    "y": 74
    },
    "panels": []
   },
@@ -2039,12 +2317,12 @@
     "uid": "tsdb"
    },
    "description": "Grams of CO₂ per kWh of electricity consumed in Finland, including imports (Fingrid, 3 min).",
-   "id": 26,
+   "id": 29,
    "gridPos": {
     "h": 5,
     "w": 4,
     "x": 0,
-    "y": 57
+    "y": 75
    }
   },
   {
@@ -2179,12 +2457,12 @@
     "uid": "tsdb"
    },
    "description": "Fingrid's power system state and electricity shortage status.",
-   "id": 27,
+   "id": 30,
    "gridPos": {
     "h": 5,
     "w": 8,
     "x": 4,
-    "y": 57
+    "y": 75
    }
   },
   {
@@ -2244,12 +2522,12 @@
     "uid": "tsdb"
    },
    "description": "Metered use each hour times that hour's CO₂ intensity of consumption.",
-   "id": 28,
+   "id": 31,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 12,
-    "y": 57
+    "y": 75
    }
   },
   {
@@ -2309,12 +2587,12 @@
     "uid": "tsdb"
    },
    "description": "Positive: Finland imports electricity; negative: exports.",
-   "id": 29,
+   "id": 32,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 18,
-    "y": 57
+    "y": 75
    }
   },
   {
@@ -2452,12 +2730,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "7d",
-   "id": 30,
+   "id": 33,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 62
+    "y": 80
    }
   },
   {
@@ -2554,12 +2832,12 @@
    },
    "description": "gCO₂/kWh. Consumed includes imports.",
    "timeFrom": "7d",
-   "id": 31,
+   "id": 34,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 62
+    "y": 80
    }
   },
   {
@@ -2627,24 +2905,24 @@
    },
    "description": "The Finnish grid got much cleaner after Olkiluoto 3 and the wind build-out: similar use, a third of the emissions.",
    "timeFrom": "6y",
-   "id": 32,
+   "id": 35,
    "gridPos": {
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 70
+    "y": 88
    }
   },
   {
    "type": "row",
    "title": "Water",
    "collapsed": false,
-   "id": 33,
+   "id": 36,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 77
+    "y": 95
    },
    "panels": []
   },
@@ -2706,12 +2984,12 @@
     "uid": "tsdb"
    },
    "description": "The full meter reading: the camera's litres plus whole m³ counted since the last reading entered by hand (docs/monitoring.md).",
-   "id": 34,
+   "id": 37,
    "gridPos": {
     "h": 8,
     "w": 4,
     "x": 0,
-    "y": 78
+    "y": 96
    }
   },
   {
@@ -2777,12 +3055,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 35,
+   "id": 38,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 4,
-    "y": 78
+    "y": 96
    }
   },
   {
@@ -2849,12 +3127,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 36,
+   "id": 39,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 12,
-    "y": 78
+    "y": 96
    }
   },
   {
@@ -2938,12 +3216,12 @@
    },
    "description": "Water used between 02:00 and 05:00. A few litres every night points at a running toilet or a dripping tap.",
    "timeFrom": "60d",
-   "id": 37,
+   "id": 40,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 78
+    "y": 96
    }
   }
  ]

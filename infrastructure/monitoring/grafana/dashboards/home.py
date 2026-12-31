@@ -157,6 +157,52 @@ SELECT time_bucket('1 day', time, {HEL}) AS time, 'Expected from weather' AS ser
 FROM fmi_daily WHERE param = 'tday' AND {where(rng)} ORDER BY 1'''
 
 
+def electricity_split(rng=RANGE):
+    """kWh per Helsinki day by consumer: heat pump (its own meter, table nibe), its electric heater, the plugs,
+    and what is left of the house meter. Only days with 24 metered hours (23 when the clocks change)."""
+    return f'''
+WITH hours AS (
+  SELECT e.time, e.kwh, n.pump, n.heater, p.pc, p.plugs
+  FROM electricity e
+  JOIN (SELECT time_bucket('1 hour', time) AS time, avg(value) FILTER (WHERE id = '32486') AS pump,
+               avg(value) FILTER (WHERE id = '43084') AS heater
+        FROM nibe WHERE id IN ('32486', '43084') AND {where(rng)} GROUP BY 1) n USING (time)
+  LEFT JOIN (SELECT time, sum("Value") FILTER (WHERE device = 'PC') / 1000 AS pc,
+                    sum("Value") FILTER (WHERE device <> 'PC') / 1000 AS plugs
+             FROM ({power("1 hour", rng=rng)}) w GROUP BY 1) p USING (time)
+  WHERE {where(rng, "e.time")} AND n.pump IS NOT NULL),
+days AS (
+  SELECT time_bucket('1 day', time, {HEL}) AS time, sum(kwh) AS house, sum(pump) AS pump,
+         coalesce(sum(heater), 0) AS heater, coalesce(sum(pc), 0) AS pc, coalesce(sum(plugs), 0) AS plugs
+  FROM hours GROUP BY 1 HAVING count(*) >= 23)
+SELECT time, series, v AS "Value"
+FROM days CROSS JOIN LATERAL (VALUES
+  (1, 'Heat pump', pump - heater), (2, 'Electric heater', heater), (3, 'PC', pc), (4, 'Other plugs', plugs),
+  (5, 'Not measured', house - pump - pc - plugs)) s(n, series, v)
+ORDER BY time, n'''
+
+
+def electricity_cost(every, rng=RANGE):
+    """€ per period for the whole house at the spot price, without margin, transfer or electricity tax."""
+    return f'''
+SELECT time_bucket('{every}', e.time, {HEL}) AS time, sum(e.kwh * p."Value") / 100 AS "Value"
+FROM electricity e JOIN ({prices(rng)}) p USING (time)
+WHERE {where(rng, "e.time")} GROUP BY 1 ORDER BY 1'''
+
+
+# Mean daily kWh in 5 °C bands of outdoor temperature, one row per band and one column per year.
+ELEC_YEARS = range(2021, 2028)
+ELEC_BY_TEMP = f'''
+WITH days AS (
+  SELECT e.time, e."Value" AS kwh, f.value AS t, extract(year FROM e.time AT TIME ZONE {HEL})::int AS y
+  FROM ({electricity("1 day", rng="{t} >= '2021-01-01'")}) e
+  JOIN (SELECT time_bucket('1 day', time, {HEL}) AS time, avg(value) AS value
+        FROM fmi_daily WHERE param = 'tday' GROUP BY 1) f USING (time))
+SELECT (floor(t / 5) * 5)::int || ' to ' || (floor(t / 5) * 5 + 5)::int || ' °C' AS "Outdoor",
+       {", ".join(f'avg(kwh) FILTER (WHERE y = {y}) AS "{y}"' for y in ELEC_YEARS)}
+FROM days GROUP BY floor(t / 5) ORDER BY floor(t / 5)'''
+
+
 def fingrid(series, every=None, rng=RANGE, fn="mean"):
     """Fingrid 3-minute data, one series per name, relabelled."""
     return f'''
@@ -345,6 +391,24 @@ GROUP BY 1 ORDER BY 1''')],
                      color={"mode": "fixed", "fixedColor": SLOTS[4]},
                      desc="Median hourly use between 02 and 05, per week. In summer this is the always-on load "
                           "(fridge, freezer, network, homelab, ventilation)."), 12, 8)
+
+    d.add(timeseries("Where the electricity goes", [tsdb(electricity_split())],
+                     unit="kwatth", bars=True, stack=True, decimals=1, display_name="${__field.labels.series}",
+                     time_from="90d", legend="right", legend_calcs=["mean"],
+                     overrides=fixed_colors({"Heat pump": SLOTS[0], "Electric heater": SLOTS[1], "PC": SLOTS[2],
+                                             "Other plugs": SLOTS[3], "Not measured": MUTED}),
+                     desc="Per day, for days with imported Datahub data. \"Not measured\" is the house meter minus the "
+                          "heat pump and the plugs: homelab, cooking, lights, laundry, ventilation. "
+                          "Heat pump history starts 2026-10-27."), 24, 9)
+    d.add(timeseries("Electricity cost per month", [tsdb(electricity_cost("1 month"))],
+                     unit="currencyEUR", bars=True, decimals=0, display_name="Cost", time_from="6y",
+                     color={"mode": "fixed", "fixedColor": SLOTS[1]},
+                     desc="Hourly metered use at that hour's spot price incl. VAT, also for months when the contract "
+                          "was something else. Without margin, transfer and electricity tax."), 12, 9)
+    d.add(table("Daily use at the same outdoor temperature", [tsdb(ELEC_BY_TEMP, fmt="table")],
+                unit="kwatth", decimals=1,
+                desc="Mean kWh per day by outdoor temperature. Read across a row: a rise means the house uses more "
+                     "in the same weather. Bands with few days are noisy."), 12, 9)
 
     d.row("Finnish grid (Fingrid)")
     d.add(stat("CO₂ now", [tsdb(fingrid_now({"co2_consumption": "Consumed"}))], unit="suffix: g/kWh", decimals=0,
