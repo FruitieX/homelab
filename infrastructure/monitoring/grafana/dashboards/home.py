@@ -222,15 +222,19 @@ WITH hours AS (
   WHERE {where(rng, "e.time")} AND n.pump IS NOT NULL),
 days AS (
   SELECT time_bucket('1 day', time, {HEL}) AS time, sum(kwh) AS house, sum(pump) AS pump,
-         coalesce(sum(heater), 0) AS heater, coalesce(sum(pc), 0) AS pc, coalesce(sum(plugs), 0) AS plugs
+         coalesce(sum(heater), 0) AS heater, coalesce(sum(pc), 0) AS pc, coalesce(sum(plugs), 0) AS plugs,
+         24 * percentile_cont(0.2) WITHIN GROUP (ORDER BY kwh - pump - coalesce(pc, 0) - coalesce(plugs, 0))
+           - (SELECT 24 * sum(standby_w) / 1000 FROM light_power) AS floor
   FROM hours GROUP BY 1 HAVING count(*) >= 23),
 light AS (SELECT time, sum("Value") AS lights FROM ({lights(rng)}) l GROUP BY 1),
 steam AS (SELECT time_bucket('1 day', time, {HEL}) AS time, sum("Value") AS sauna FROM ({sauna(rng)}) s GROUP BY 1)
 SELECT time, series, v AS "Value"
-FROM days JOIN light USING (time) LEFT JOIN steam USING (time) CROSS JOIN LATERAL (VALUES
+FROM days JOIN light USING (time) LEFT JOIN steam USING (time)
+CROSS JOIN LATERAL (SELECT house - pump - pc - plugs - lights - coalesce(sauna, 0) AS rest) x
+CROSS JOIN LATERAL (VALUES
   (1, 'Heat pump', pump - heater), (2, 'Electric heater', heater), (3, 'PC', pc), (4, 'Other plugs', plugs),
   (5, 'Lights (estimate)', lights), (6, 'Sauna (estimate)', coalesce(sauna, 0)),
-  (7, 'Not measured', house - pump - pc - plugs - lights - coalesce(sauna, 0))) s(n, series, v)
+  (7, 'Always on, not measured', least(floor, rest)), (8, 'Other, not measured', rest - least(floor, rest))) s(n, series, v)
 ORDER BY time, n'''
 
 
@@ -449,9 +453,11 @@ GROUP BY 1 ORDER BY 1''')],
                      time_from="90d", legend="right", legend_calcs=["mean"],
                      overrides=fixed_colors({"Heat pump": SLOTS[0], "Electric heater": SLOTS[1], "PC": SLOTS[2],
                                              "Other plugs": SLOTS[3], "Lights (estimate)": SLOTS[6], "Sauna (estimate)": SLOTS[7],
-                                             "Not measured": MUTED}),
-                     desc="Per day, for days with imported Datahub data. \"Not measured\" is the house meter minus the "
-                          "heat pump, the plugs, the lights and the sauna: homelab, cooking, laundry, ventilation. "
+                                             "Always on, not measured": SLOTS[4],
+                                             "Other, not measured": MUTED}),
+                     desc="Per day, for days with imported Datahub data. The last two are the house meter minus the "
+                          "heat pump, the plugs, the lights and the sauna. Always on is the level of the day's quietest hours (homelab, "
+                          "network, standby); other is what comes on top (cooking, laundry, TV). "
                           "Heat pump history starts 2026-10-27."), 24, 9)
     d.add(timeseries("Electricity cost per month", [tsdb(electricity_cost("1 month"))],
                      unit="currencyEUR", bars=True, decimals=0, display_name="Cost", time_from="6y",
