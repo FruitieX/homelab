@@ -23,6 +23,8 @@ spec:
     spec:
       priorityClassName: homelab-home
       automountServiceAccountToken: false
+      # The mqtt Service would otherwise set MQTT_PORT to a URL.
+      enableServiceLinks: false
       imagePullSecrets:
         - name: ghcr-credentials
       securityContext:
