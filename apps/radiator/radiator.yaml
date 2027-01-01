@@ -2331,7 +2331,7 @@ spec:
       containers:
         - name: radiator
           # Official nightly of 2026-12-09.
-          image: docker.io/radiatorsoftware/radiator-server:nightly@sha256:b4372c86c5d7cc8ab8562a40e0cef5fb63f4afa9de96df0439e71e8d0ce6506f
+          image: docker.io/radiatorsoftware/radiator-server:nightly@sha256:40b5e0d420f0b8afd50a92d63fdf3e277a050ade46c7c0323ead66b0807bc606
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 1000
