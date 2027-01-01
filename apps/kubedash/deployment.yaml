@@ -23,7 +23,7 @@ spec:
         runAsGroup: 10001
       containers:
         - name: kubedash
-          image: ghcr.io/fruitiex/kubedash:main@sha256:72f4e5444541d52c2bd1d4bb21039fdb71c3ec00d43e23690df643d696ff9d1f
+          image: ghcr.io/fruitiex/kubedash:main@sha256:3f4b0a996b5556d74d54a7a6663f42805d07159a5903b41ab0fb36427b591ab4
           env:
             - name: TZ
               value: Europe/Helsinki
