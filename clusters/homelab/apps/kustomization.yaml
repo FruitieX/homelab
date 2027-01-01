@@ -18,6 +18,7 @@ resources:
   - lifx-mqtt.yaml
   - melcloud-poller.yaml
   - tuya-mqtt.yaml
+  - dreame-mqtt.yaml
   - glimmer.yaml
   - nordpool-mqtt.yaml
   - ntfy.yaml

@@ -1,0 +1,56 @@
+# Robot vacuums for homectl: publishes their state to
+# home/vacuums/<id> and starts or stops them on home/vacuums/<id>/set, through Dreame's cloud.
+# CI updates the image digest here on pushes to main.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dreame-mqtt
+  namespace: default
+  annotations:
+    secret.reloader.stakater.com/reload: "dreame-mqtt"
+spec:
+  replicas: 1
+  # Two instances would answer the same request twice.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dreame-mqtt
+  template:
+    metadata:
+      labels:
+        app: dreame-mqtt
+    spec:
+      priorityClassName: homelab-home
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-credentials
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dreame-mqtt
+          image: ghcr.io/fruitiex/dreame-mqtt:main@sha256:3f73fce44ffaafb092bb5592686b3eb777c829c11f8f31f64b547f0cc20b57aa
+          env:
+            - name: MQTT_HOST
+              value: mqtt
+            - name: MQTT_USERNAME
+              value: dreame-mqtt
+          # DREAME_EMAIL, DREAME_PASSWORD, DREAME_ROBOTS and MQTT_PASSWORD
+          envFrom:
+            - secretRef:
+                name: dreame-mqtt
+          resources:
+            requests:
+              cpu: 1m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
