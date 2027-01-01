@@ -29,7 +29,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: oriel-hub
-          image: ghcr.io/fruitiex/oriel-hub:main@sha256:b8da8ef7a17f1b3a17997877f27a68b7c2944386099cc0885a17b5518ee0f0d0
+          image: ghcr.io/fruitiex/oriel-hub:main@sha256:e10b741a08245d6a90ab66df400e27e17f97059a971359f4621e1c721a492c4c
           imagePullPolicy: Always
           envFrom:
             - secretRef:
