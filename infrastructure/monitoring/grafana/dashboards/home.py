@@ -1,7 +1,7 @@
 """Home dashboards: energy & water, climate, devices (TimescaleDB tsdb)."""
 
 from lib import (BAD, GOOD, HEL, MONTH, MUTED, RANGE, SLOTS, TODAY, WARN, Dashboard, agg, barchart, bargauge,
-                 bucket, by_name, fixed_colors, in_list, latest, lit, organize, prom, reduce_rows, since, stat,
+                 bucket, by_name, fixed_colors, in_list, latest, lit, organize, picture, prom, reduce_rows, since, stat,
                  state_timeline, status_history, table, thresholds, timeseries, tsdb, value_map, values, where)
 
 # SwitchBot BLE sensors (device_id -> place). Unlisted ids are neighbours'.
@@ -23,7 +23,8 @@ ALL_BLE = {**INDOOR, **OUTDOOR, **COLD, **PRINTING}
 OUTSIDE_ID = "D83534387029"
 
 # Tuya smart plugs, each pinned to a categorical slot.
-PLUGS = ["Fridge", "Freezer", "PC", "Sim racing rig", "3D printer", "Outdoor heater 1", "Outdoor heater 2"]
+PLUGS = ["Fridge", "Freezer", "PC", "Sim racing rig", "3D printer", "Outdoor heater 1", "Outdoor heater 2",
+         "Car heater"]
 PLUG_COLORS = {name: SLOTS[i] for i, name in enumerate(PLUGS)}
 
 
@@ -230,7 +231,8 @@ SHOWER_RISE, SHOWER_FLOW = 12, 3  # points in 10 minutes, L/min
 
 
 def showers(select, rng=RANGE):
-    """`select` from table `showers`, one row per upstairs shower: minutes with the water running and litres. The
+    """`select` from table `showers`, one row per upstairs shower: first and last minute of water, minutes with the
+    water running and litres. The
     bathroom's humidity finds the shower, and the water flows that overlap the jump measure it. Jumps without 3 minutes
     of flow (sauna, steam) are left out. Humidity is halfway back ten minutes after a shower, so water that was off for that long starts a new
     one, and shorter pauses belong to the same shower."""
@@ -257,12 +259,134 @@ matched AS (
   SELECT DISTINCT ON (f.time) f.*, j.since
   FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),
 showers AS (
-  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres
-  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n
+  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres
+  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n
         FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh
               FROM matched WINDOW w AS (ORDER BY time)) f) m
   GROUP BY n)
 {select}'''
+
+
+# Minutes from the last water until the bathroom has lost 80 % of the humidity a shower added, compared with the half
+# hour before it. Left out: showers followed by another before that, and those not dry within four hours.
+DRYING = """
+WITH around AS MATERIALIZED (
+  SELECT s.time, s.until, h.time AS t, h.hum
+  FROM (SELECT *, lead(time) OVER (ORDER BY time) AS next FROM showers) s
+  CROSS JOIN LATERAL generate_series(s.time - interval '40 minutes', least(s.until + interval '4 hours', s.next),
+                                     interval '1 minute') m(time)
+  JOIN humidity h ON h.time = m.time),
+levels AS (
+  SELECT time, max(hum) FILTER (WHERE t BETWEEN time AND until + interval '10 minutes') AS peak,
+         percentile_cont(0.5) WITHIN GROUP (ORDER BY hum) FILTER (WHERE t <= time - interval '10 minutes') AS before
+  FROM around GROUP BY 1)
+SELECT time, extract(epoch FROM min(t) - until)::double precision / 60 AS minutes
+FROM around JOIN levels USING (time)
+WHERE t > until AND peak - before >= 10 AND hum <= before + 0.2 * (peak - before)
+GROUP BY time, until"""
+
+
+# Floorplan colours: blue below, grey at and orange above this indoor temperature, full colour this many °C away.
+PLAN_NEUTRAL, PLAN_SPAN = 22.5, 3.0
+
+
+def floorplan(plan):
+    """The homectl floorplan `plan` as an SVG data URI in column `svg`: rooms coloured by their sensor, and every light
+    with its state, at the end of the dashboard's time range. The layout is read from homectl (view `floorplan`), so it
+    isn't in this repository. The URI needs its plain `://`, or Grafana takes it for a file of its own."""
+    def lerp(cold, neutral, warm):
+        return f"round({neutral} + abs(k) * (CASE WHEN k < 0 THEN {cold} ELSE {warm} END - {neutral}))"
+
+    now = "$__timeTo()::timestamptz"  # written out everywhere: TimescaleDB only skips chunks for constants
+
+    def last(cols, cond, window):
+        return (f"LEFT JOIN LATERAL (SELECT {cols} FROM mqtt_consumer m WHERE {cond} AND m.time <= {now} "
+                f"AND m.time > {now} - interval '{window}' ORDER BY m.time DESC LIMIT 1)")
+
+    sensor = "m.device_id = d.id AND"
+    places = {**INDOOR, **OUTDOOR}
+    return f'''
+WITH plan AS MATERIALIZED (SELECT grid FROM floorplan WHERE id = {lit(plan)}),
+devices AS MATERIALIZED (
+  SELECT split_part(d->>'deviceKey', '/', 1) AS integration, substr(d->>'deviceKey', strpos(d->>'deviceKey', '/') + 1) AS id,
+         d->>'deviceName' AS name, (d->>'x')::double precision AS x, (d->>'y')::double precision AS y
+  FROM plan, jsonb_array_elements(grid->'devices') d),
+tiles AS (
+  SELECT t AS kind, (x - 1)::int AS x, (y - 1)::int AS y
+  FROM plan, jsonb_array_elements(grid->'tiles') WITH ORDINALITY r(r, y), jsonb_array_elements_text(r) WITH ORDINALITY c(t, x)
+  WHERE t <> 'empty'),
+room_tiles AS MATERIALIZED (
+  SELECT g.key AS room, (t->>'x')::int AS x, (t->>'y')::int AS y
+  FROM plan, jsonb_each(grid->'groups') g, jsonb_array_elements(g.value) t),
+sensors AS MATERIALIZED (
+  SELECT d.id, n.place, d.x, d.y, t.tempc, h.hum, r.room,
+         greatest(-1, least(1, (t.tempc - {PLAN_NEUTRAL}) / {PLAN_SPAN})) AS k
+  FROM devices d JOIN {values(places, "id", "place")} USING (id)
+  {last("m.tempc", sensor + " m.tempc IS NOT NULL", "3 hours")} t ON true
+  {last("m.hum", sensor + " m.hum IS NOT NULL", "3 hours")} h ON true
+  LEFT JOIN room_tiles r ON d.id IN {in_list(INDOOR)} AND r.x = floor(d.x) AND r.y = floor(d.y)),
+rooms AS (
+  SELECT s.*, b.cx, b.cy FROM sensors s
+  JOIN (SELECT room, (min(x) + max(x) + 1) / 2.0 AS cx, (min(y) + max(y) + 1) / 2.0 AS cy FROM room_tiles GROUP BY 1) b USING (room)),
+lights AS (
+  SELECT d.x, d.y, coalesce(CASE WHEN d.integration IN ('lifx', 'twinkly') THEN s.time > {now} - interval '5 minutes'
+                                 ELSE s.state = 'ON' END, false) AS lit
+  FROM (SELECT replace(integration, 'esphome-gx53', 'esphome') AS integration,
+                             CASE integration WHEN 'zigbee2mqtt' THEN name ELSE id END AS id, x, y FROM devices) d
+  JOIN light_power p ON p.integration_id = d.integration AND p.device_id = d.id
+  {last("m.time, m.state", "m.integration_id = d.integration AND m.device_id = d.id AND m.brightness IS NOT NULL", "2 days")} s ON true),
+shapes AS (
+  SELECT 1 AS n, CASE kind WHEN 'wall' THEN 'rgb(150,153,160)' WHEN 'window' THEN 'rgb(110,175,215)' ELSE 'rgb(48,50,56)' END AS fill, x, y FROM tiles
+  UNION ALL
+  SELECT 2, format('rgb(%s,%s,%s)', {lerp(36, 74, 190)}, {lerp(98, 76, 84)}, {lerp(180, 82, 30)}), t.x, t.y
+  FROM rooms JOIN room_tiles t USING (room) WHERE k IS NOT NULL),
+paths AS (
+  SELECT n, format('<path fill="%s" d="%s"/>', fill, string_agg(format('M%s %sh%sv1h-%sz', x, y, w, w), '')) AS svg
+  FROM (SELECT n, fill, y, min(x) AS x, count(*) AS w
+        FROM (SELECT *, x - row_number() OVER (PARTITION BY n, fill, y ORDER BY x) AS run FROM shapes) s GROUP BY n, fill, y, run) r
+  GROUP BY n, fill),
+labels AS (
+  SELECT true AS inside, cx AS x, cy AS y, regexp_replace(initcap(place), '^(Upstairs|Downstairs) ', '') AS place, tempc, hum FROM rooms
+  UNION ALL
+  SELECT false, x, y, place, tempc, hum FROM sensors WHERE room IS NULL),
+parts AS (
+  SELECT n, svg FROM paths
+  UNION ALL
+  SELECT 3, CASE WHEN lit THEN format('<circle cx="%s" cy="%s" r="1.3" fill="rgb(255,210,90)" opacity=".3" stroke="none"/><circle cx="%s" cy="%s" r=".55" fill="rgb(255,210,90)" stroke="none"/>', x, y, x, y)
+                 ELSE format('<circle cx="%s" cy="%s" r=".35" fill="none" stroke="rgb(165,168,175)" stroke-width=".12"/>', x, y) END FROM lights
+  UNION ALL
+  SELECT 4, format('<text x="%s" y="%s" font-size=".95">%s</text>', x, y - CASE WHEN inside THEN 1.2 ELSE 0.5 END, place)
+         || CASE WHEN inside THEN format('<text x="%s" y="%s" font-size="1.8" font-weight="600">%s</text><text x="%s" y="%s" font-size=".95">%s</text>',
+                                         x, y + 0.6, c, x, y + 1.9, h)
+                 ELSE format('<text x="%s" y="%s" font-size="1.2" font-weight="600">%s</text>', x, y + 0.8, c) END
+  FROM (SELECT *, coalesce(to_char(tempc, 'FM990.0') || '°', '–') AS c, coalesce(round(hum) || ' %', '') AS h FROM labels) l)
+SELECT 'data:image/svg+xml;charset=utf-8,' || replace(replace(replace(replace(format(
+         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -2 %s %s"><g shape-rendering="crispEdges">%s</g><g font-family="sans-serif" text-anchor="middle" fill="white" stroke="rgb(20,20,24)" stroke-width=".25" paint-order="stroke">%s</g></svg>',
+         (SELECT (grid->>'width')::int FROM plan),
+         (SELECT greatest((grid->>'height')::int, (SELECT max(y) + 2.5 FROM sensors)) + 2.5 FROM plan),
+         string_agg(svg, '' ORDER BY n) FILTER (WHERE n < 3), string_agg(svg, '' ORDER BY n) FILTER (WHERE n > 2)),
+       '%', '%25'), '<', '%3C'), '>', '%3E'), '"', '%22') AS svg
+FROM parts'''
+
+
+def car_heater(every, rng=RANGE):
+    """Hours the car's engine heater was on per period: minutes over 100 W."""
+    return f'''
+SELECT {bucket(every)}, count(*) / 60.0 AS hours, sum(w) / 60000 AS kwh
+FROM (SELECT time_bucket('1 minute', time) AS time, avg(raw_19) / 10 AS w FROM mqtt_consumer
+      WHERE integration_id = 'tuya' AND name = 'Car heater' AND raw_19 IS NOT NULL AND {where(rng)} GROUP BY 1) m
+WHERE w > 100 GROUP BY 1 ORDER BY 1'''
+
+
+def cold_appliance(name):
+    """Daily mean watts of the fridge's or freezer's plug and the mean temperature inside."""
+    sensor = next(k for k, v in COLD.items() if v == name)
+    return f'''
+SELECT time_bucket('1 day', time, {HEL}) AS time, avg(raw_19) / 10 AS "Power", avg(tempc) AS "Temperature"
+FROM mqtt_consumer
+WHERE {where(RANGE)} AND ((integration_id = 'tuya' AND name = {lit(name)} AND raw_19 IS NOT NULL)
+                          OR (device_id = {lit(sensor)} AND tempc IS NOT NULL))
+GROUP BY 1 ORDER BY 1'''
 
 
 def electricity_split(rng=RANGE):
@@ -467,6 +591,35 @@ GROUP BY 1, 2 ORDER BY 1''')],
                      time_from="7d", fill=0,
                      desc="Fridge should sit at 2–6 °C, the freezer at −16 °C or colder."), 12, 8)
 
+    for name, slot in (("Fridge", 0), ("Freezer", 1)):
+        d.add(timeseries(f"{name}: power and temperature", [tsdb(cold_appliance(name))], unit="watt", decimals=0, minv=0,
+                         time_from="1y", fill=0, overrides=fixed_colors({"Power": SLOTS[slot], "Temperature": MUTED})
+                         + [by_name("Temperature", unit="celsius", decimals=1, custom__axisPlacement="right", min=None)],
+                         desc="Daily means. More power at the same temperature means a worn seal or compressor, a dusty "
+                              "condenser or a warmer room; more power and a colder inside means the setting was "
+                              "changed."), 12, 8)
+
+    d.row("Car heater")
+    d.add(timeseries("Car heater per day", [
+        tsdb(f'SELECT time, kwh AS "Energy" FROM ({car_heater("1 day")}) c'),
+        tsdb(f'SELECT time_bucket(\'1 day\', time, {HEL}) AS time, avg(value) AS "Outdoors" FROM fmi_daily '
+             f"WHERE param = 'tday' AND {where(RANGE)} GROUP BY 1 ORDER BY 1")],
+        unit="kwatth", decimals=1, time_from="120d", fill=0,
+        overrides=[by_name("Energy", custom__drawStyle="bars", custom__fillOpacity=80, custom__lineWidth=1, min=0,
+                           color={"mode": "fixed", "fixedColor": PLUG_COLORS["Car heater"]}),
+                   by_name("Outdoors", unit="celsius", custom__axisPlacement="right",
+                           color={"mode": "fixed", "fixedColor": MUTED})],
+        desc="Engine block heater, with the day's mean temperature at the FMI station."), 14, 8)
+    d.add(barchart("Car heater time by outdoor temperature", [tsdb(f'''
+SELECT (floor(f.t / 5) * 5)::int || ' to ' || (floor(f.t / 5) * 5 + 5)::int || ' °C' AS "Outdoor",
+       avg(c.hours) * 60 AS "Minutes per day used"
+FROM ({car_heater("1 day", since("2 years"))}) c
+JOIN (SELECT time_bucket('1 day', time, {HEL}) AS time, avg(value) AS t FROM fmi_daily
+      WHERE param = 'tday' AND {where(since("2 years"))} GROUP BY 1) f USING (time)
+GROUP BY floor(f.t / 5) ORDER BY floor(f.t / 5)''', fmt="table")],
+        unit="suffix: min", decimals=0, minv=0, x_field="Outdoor", color={"mode": "fixed", "fixedColor": PLUG_COLORS["Car heater"]},
+        show_values="auto", desc="Mean over the days it was used, last two years."), 10, 8)
+
     d.row("Whole house electricity (Datahub)")
     d.add(stat("Last 12 months", [tsdb(total(electricity(rng=since("365 days"))), fmt="table")], unit="kwatth",
                decimals=1, graph=False, desc="From Fingrid Datahub exports, imported with scripts/datahub-import.py. "
@@ -638,6 +791,14 @@ def climate_dashboard():
     d = Dashboard("home-climate", "Home · Climate", folder="Home", tags=["home"], time="now-48h",
                   description="SwitchBot temperature/humidity sensors indoors, outdoors and around the 3D printer.")
 
+    d.row("Floorplan")
+    for plan, title in (("default", "Downstairs and outdoors"), ("upstairs", "Upstairs")):
+        d.add(picture(title, [tsdb(floorplan(plan), fmt="table")], "svg",
+                      desc="Temperature where each sensor is and humidity indoors, at the end of the dashboard's time range, so "
+                           "moving the range shows an earlier moment. Rooms turn blue below "
+                           f"{PLAN_NEUTRAL:g} °C and orange above it. Yellow dots are lights that are on, rings are "
+                           "lights that are off; rooms without a sensor stay grey. The layout comes from homectl."), 12, 20)
+
     d.row("Now")
     d.add(stat("Indoors", [tsdb(ble_now("tempc", INDOOR))],
                unit="celsius", decimals=1, display_name=BY_PLACE, graph=False, text_mode="value_and_name",
@@ -673,6 +834,19 @@ WHERE "Value" IS NOT NULL ORDER BY 1''')],
                      color={"mode": "fixed", "fixedColor": SLOTS[0]},
                      desc="What outdoor air becomes once warmed indoors: when this is low, ventilation "
                           "dries the house out and a humidifier helps."), 8, 8)
+
+    d.add(timeseries("Bathroom drying time after a shower", [
+        tsdb(showers(f'''
+, dry AS MATERIALIZED ({DRYING})
+SELECT time, minutes AS "Shower", NULL::double precision AS "Monthly median" FROM dry
+UNION ALL
+SELECT to_timestamp(avg(extract(epoch FROM time))), NULL, percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes)
+FROM dry GROUP BY date_trunc('month', time, {HEL}) ORDER BY 1'''))],
+        unit="suffix: min", decimals=0, minv=0, maxv=120, fill=0, time_from="1y",
+        overrides=fixed_colors({"Shower": SLOTS[0], "Monthly median": SLOTS[1]})
+        + [by_name("Shower", custom__drawStyle="points", custom__pointSize=4)],
+        desc="Minutes from the end of an upstairs shower until 80 % of the added humidity is gone. A lasting rise means "
+             "weaker ventilation: a dirty valve or filter, or a fan problem. Showers that took over two hours are cut off."), 24, 8)
 
     d.add(timeseries("Air conditioner", [tsdb(f'''
 SELECT {bucket(None)}, avg(room_temperature) AS "Room", avg(set_temperature) FILTER (WHERE power) AS "Target while on"

@@ -54,7 +54,7 @@
  "panels": [
   {
    "type": "row",
-   "title": "Now",
+   "title": "Floorplan",
    "collapsed": false,
    "id": 1,
    "gridPos": {
@@ -62,6 +62,219 @@
     "w": 24,
     "x": 0,
     "y": 0
+   },
+   "panels": []
+  },
+  {
+   "type": "canvas",
+   "title": "Downstairs and outdoors",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH plan AS MATERIALIZED (SELECT grid FROM floorplan WHERE id = 'default'),\ndevices AS MATERIALIZED (\n  SELECT split_part(d->>'deviceKey', '/', 1) AS integration, substr(d->>'deviceKey', strpos(d->>'deviceKey', '/') + 1) AS id,\n         d->>'deviceName' AS name, (d->>'x')::double precision AS x, (d->>'y')::double precision AS y\n  FROM plan, jsonb_array_elements(grid->'devices') d),\ntiles AS (\n  SELECT t AS kind, (x - 1)::int AS x, (y - 1)::int AS y\n  FROM plan, jsonb_array_elements(grid->'tiles') WITH ORDINALITY r(r, y), jsonb_array_elements_text(r) WITH ORDINALITY c(t, x)\n  WHERE t <> 'empty'),\nroom_tiles AS MATERIALIZED (\n  SELECT g.key AS room, (t->>'x')::int AS x, (t->>'y')::int AS y\n  FROM plan, jsonb_each(grid->'groups') g, jsonb_array_elements(g.value) t),\nsensors AS MATERIALIZED (\n  SELECT d.id, n.place, d.x, d.y, t.tempc, h.hum, r.room,\n         greatest(-1, least(1, (t.tempc - 22.5) / 3.0)) AS k\n  FROM devices d JOIN (VALUES ('D7353530665A', 'Living room'), ('D63534385106', 'Office'), ('D83535301C43', 'Upstairs office'), ('C76A05062842', 'Bedroom'), ('D7353530520F', 'Second bedroom'), ('D83431306571', 'Upstairs bathroom'), ('CE2A82463674', 'Downstairs bathroom'), ('D83534387029', 'Front yard'), ('D9353438450D', 'Backyard'), ('D4343037362D', 'Patio'), ('C76A03460A73', 'Storage'), ('C76A0246647E', 'Car'), ('A4C138FD13EF', 'Patio display')) AS n (id, place) USING (id)\n  LEFT JOIN LATERAL (SELECT m.tempc FROM mqtt_consumer m WHERE m.device_id = d.id AND m.tempc IS NOT NULL AND m.time <= $__timeTo()::timestamptz AND m.time > $__timeTo()::timestamptz - interval '3 hours' ORDER BY m.time DESC LIMIT 1) t ON true\n  LEFT JOIN LATERAL (SELECT m.hum FROM mqtt_consumer m WHERE m.device_id = d.id AND m.hum IS NOT NULL AND m.time <= $__timeTo()::timestamptz AND m.time > $__timeTo()::timestamptz - interval '3 hours' ORDER BY m.time DESC LIMIT 1) h ON true\n  LEFT JOIN room_tiles r ON d.id IN ('D7353530665A', 'D63534385106', 'D83535301C43', 'C76A05062842', 'D7353530520F', 'D83431306571', 'CE2A82463674') AND r.x = floor(d.x) AND r.y = floor(d.y)),\nrooms AS (\n  SELECT s.*, b.cx, b.cy FROM sensors s\n  JOIN (SELECT room, (min(x) + max(x) + 1) / 2.0 AS cx, (min(y) + max(y) + 1) / 2.0 AS cy FROM room_tiles GROUP BY 1) b USING (room)),\nlights AS (\n  SELECT d.x, d.y, coalesce(CASE WHEN d.integration IN ('lifx', 'twinkly') THEN s.time > $__timeTo()::timestamptz - interval '5 minutes'\n                                 ELSE s.state = 'ON' END, false) AS lit\n  FROM (SELECT replace(integration, 'esphome-gx53', 'esphome') AS integration,\n                             CASE integration WHEN 'zigbee2mqtt' THEN name ELSE id END AS id, x, y FROM devices) d\n  JOIN light_power p ON p.integration_id = d.integration AND p.device_id = d.id\n  LEFT JOIN LATERAL (SELECT m.time, m.state FROM mqtt_consumer m WHERE m.integration_id = d.integration AND m.device_id = d.id AND m.brightness IS NOT NULL AND m.time <= $__timeTo()::timestamptz AND m.time > $__timeTo()::timestamptz - interval '2 days' ORDER BY m.time DESC LIMIT 1) s ON true),\nshapes AS (\n  SELECT 1 AS n, CASE kind WHEN 'wall' THEN 'rgb(150,153,160)' WHEN 'window' THEN 'rgb(110,175,215)' ELSE 'rgb(48,50,56)' END AS fill, x, y FROM tiles\n  UNION ALL\n  SELECT 2, format('rgb(%s,%s,%s)', round(74 + abs(k) * (CASE WHEN k < 0 THEN 36 ELSE 190 END - 74)), round(76 + abs(k) * (CASE WHEN k < 0 THEN 98 ELSE 84 END - 76)), round(82 + abs(k) * (CASE WHEN k < 0 THEN 180 ELSE 30 END - 82))), t.x, t.y\n  FROM rooms JOIN room_tiles t USING (room) WHERE k IS NOT NULL),\npaths AS (\n  SELECT n, format('<path fill=\"%s\" d=\"%s\"/>', fill, string_agg(format('M%s %sh%sv1h-%sz', x, y, w, w), '')) AS svg\n  FROM (SELECT n, fill, y, min(x) AS x, count(*) AS w\n        FROM (SELECT *, x - row_number() OVER (PARTITION BY n, fill, y ORDER BY x) AS run FROM shapes) s GROUP BY n, fill, y, run) r\n  GROUP BY n, fill),\nlabels AS (\n  SELECT true AS inside, cx AS x, cy AS y, regexp_replace(initcap(place), '^(Upstairs|Downstairs) ', '') AS place, tempc, hum FROM rooms\n  UNION ALL\n  SELECT false, x, y, place, tempc, hum FROM sensors WHERE room IS NULL),\nparts AS (\n  SELECT n, svg FROM paths\n  UNION ALL\n  SELECT 3, CASE WHEN lit THEN format('<circle cx=\"%s\" cy=\"%s\" r=\"1.3\" fill=\"rgb(255,210,90)\" opacity=\".3\" stroke=\"none\"/><circle cx=\"%s\" cy=\"%s\" r=\".55\" fill=\"rgb(255,210,90)\" stroke=\"none\"/>', x, y, x, y)\n                 ELSE format('<circle cx=\"%s\" cy=\"%s\" r=\".35\" fill=\"none\" stroke=\"rgb(165,168,175)\" stroke-width=\".12\"/>', x, y) END FROM lights\n  UNION ALL\n  SELECT 4, format('<text x=\"%s\" y=\"%s\" font-size=\".95\">%s</text>', x, y - CASE WHEN inside THEN 1.2 ELSE 0.5 END, place)\n         || CASE WHEN inside THEN format('<text x=\"%s\" y=\"%s\" font-size=\"1.8\" font-weight=\"600\">%s</text><text x=\"%s\" y=\"%s\" font-size=\".95\">%s</text>',\n                                         x, y + 0.6, c, x, y + 1.9, h)\n                 ELSE format('<text x=\"%s\" y=\"%s\" font-size=\"1.2\" font-weight=\"600\">%s</text>', x, y + 0.8, c) END\n  FROM (SELECT *, coalesce(to_char(tempc, 'FM990.0') || '°', '–') AS c, coalesce(round(hum) || ' %', '') AS h FROM labels) l)\nSELECT 'data:image/svg+xml;charset=utf-8,' || replace(replace(replace(replace(format(\n         '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 -2 %s %s\"><g shape-rendering=\"crispEdges\">%s</g><g font-family=\"sans-serif\" text-anchor=\"middle\" fill=\"white\" stroke=\"rgb(20,20,24)\" stroke-width=\".25\" paint-order=\"stroke\">%s</g></svg>',\n         (SELECT (grid->>'width')::int FROM plan),\n         (SELECT greatest((grid->>'height')::int, (SELECT max(y) + 2.5 FROM sensors)) + 2.5 FROM plan),\n         string_agg(svg, '' ORDER BY n) FILTER (WHERE n < 3), string_agg(svg, '' ORDER BY n) FILTER (WHERE n > 2)),\n       '%', '%25'), '<', '%3C'), '>', '%3E'), '\"', '%22') AS svg\nFROM parts",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": []
+   },
+   "options": {
+    "inlineEditing": false,
+    "showAdvancedTypes": true,
+    "panZoom": false,
+    "root": {
+     "type": "frame",
+     "name": "root",
+     "background": {
+      "color": {
+       "fixed": "transparent"
+      }
+     },
+     "border": {
+      "color": {
+       "fixed": "transparent"
+      }
+     },
+     "constraint": {
+      "horizontal": "left",
+      "vertical": "top"
+     },
+     "placement": {
+      "left": 0,
+      "top": 0
+     },
+     "elements": [
+      {
+       "type": "rectangle",
+       "name": "picture",
+       "config": {
+        "text": {
+         "fixed": ""
+        }
+       },
+       "border": {
+        "color": {
+         "fixed": "transparent"
+        }
+       },
+       "links": [],
+       "background": {
+        "color": {
+         "fixed": "transparent"
+        },
+        "image": {
+         "mode": "field",
+         "field": "svg",
+         "fixed": ""
+        },
+        "size": "fill"
+       },
+       "constraint": {
+        "horizontal": "scale",
+        "vertical": "scale"
+       },
+       "placement": {
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0
+       }
+      }
+     ]
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Temperature where each sensor is and humidity indoors, at the end of the dashboard's time range, so moving the range shows an earlier moment. Rooms turn blue below 22.5 °C and orange above it. Yellow dots are lights that are on, rings are lights that are off; rooms without a sensor stay grey. The layout comes from homectl.",
+   "id": 2,
+   "gridPos": {
+    "h": 20,
+    "w": 12,
+    "x": 0,
+    "y": 1
+   }
+  },
+  {
+   "type": "canvas",
+   "title": "Upstairs",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH plan AS MATERIALIZED (SELECT grid FROM floorplan WHERE id = 'upstairs'),\ndevices AS MATERIALIZED (\n  SELECT split_part(d->>'deviceKey', '/', 1) AS integration, substr(d->>'deviceKey', strpos(d->>'deviceKey', '/') + 1) AS id,\n         d->>'deviceName' AS name, (d->>'x')::double precision AS x, (d->>'y')::double precision AS y\n  FROM plan, jsonb_array_elements(grid->'devices') d),\ntiles AS (\n  SELECT t AS kind, (x - 1)::int AS x, (y - 1)::int AS y\n  FROM plan, jsonb_array_elements(grid->'tiles') WITH ORDINALITY r(r, y), jsonb_array_elements_text(r) WITH ORDINALITY c(t, x)\n  WHERE t <> 'empty'),\nroom_tiles AS MATERIALIZED (\n  SELECT g.key AS room, (t->>'x')::int AS x, (t->>'y')::int AS y\n  FROM plan, jsonb_each(grid->'groups') g, jsonb_array_elements(g.value) t),\nsensors AS MATERIALIZED (\n  SELECT d.id, n.place, d.x, d.y, t.tempc, h.hum, r.room,\n         greatest(-1, least(1, (t.tempc - 22.5) / 3.0)) AS k\n  FROM devices d JOIN (VALUES ('D7353530665A', 'Living room'), ('D63534385106', 'Office'), ('D83535301C43', 'Upstairs office'), ('C76A05062842', 'Bedroom'), ('D7353530520F', 'Second bedroom'), ('D83431306571', 'Upstairs bathroom'), ('CE2A82463674', 'Downstairs bathroom'), ('D83534387029', 'Front yard'), ('D9353438450D', 'Backyard'), ('D4343037362D', 'Patio'), ('C76A03460A73', 'Storage'), ('C76A0246647E', 'Car'), ('A4C138FD13EF', 'Patio display')) AS n (id, place) USING (id)\n  LEFT JOIN LATERAL (SELECT m.tempc FROM mqtt_consumer m WHERE m.device_id = d.id AND m.tempc IS NOT NULL AND m.time <= $__timeTo()::timestamptz AND m.time > $__timeTo()::timestamptz - interval '3 hours' ORDER BY m.time DESC LIMIT 1) t ON true\n  LEFT JOIN LATERAL (SELECT m.hum FROM mqtt_consumer m WHERE m.device_id = d.id AND m.hum IS NOT NULL AND m.time <= $__timeTo()::timestamptz AND m.time > $__timeTo()::timestamptz - interval '3 hours' ORDER BY m.time DESC LIMIT 1) h ON true\n  LEFT JOIN room_tiles r ON d.id IN ('D7353530665A', 'D63534385106', 'D83535301C43', 'C76A05062842', 'D7353530520F', 'D83431306571', 'CE2A82463674') AND r.x = floor(d.x) AND r.y = floor(d.y)),\nrooms AS (\n  SELECT s.*, b.cx, b.cy FROM sensors s\n  JOIN (SELECT room, (min(x) + max(x) + 1) / 2.0 AS cx, (min(y) + max(y) + 1) / 2.0 AS cy FROM room_tiles GROUP BY 1) b USING (room)),\nlights AS (\n  SELECT d.x, d.y, coalesce(CASE WHEN d.integration IN ('lifx', 'twinkly') THEN s.time > $__timeTo()::timestamptz - interval '5 minutes'\n                                 ELSE s.state = 'ON' END, false) AS lit\n  FROM (SELECT replace(integration, 'esphome-gx53', 'esphome') AS integration,\n                             CASE integration WHEN 'zigbee2mqtt' THEN name ELSE id END AS id, x, y FROM devices) d\n  JOIN light_power p ON p.integration_id = d.integration AND p.device_id = d.id\n  LEFT JOIN LATERAL (SELECT m.time, m.state FROM mqtt_consumer m WHERE m.integration_id = d.integration AND m.device_id = d.id AND m.brightness IS NOT NULL AND m.time <= $__timeTo()::timestamptz AND m.time > $__timeTo()::timestamptz - interval '2 days' ORDER BY m.time DESC LIMIT 1) s ON true),\nshapes AS (\n  SELECT 1 AS n, CASE kind WHEN 'wall' THEN 'rgb(150,153,160)' WHEN 'window' THEN 'rgb(110,175,215)' ELSE 'rgb(48,50,56)' END AS fill, x, y FROM tiles\n  UNION ALL\n  SELECT 2, format('rgb(%s,%s,%s)', round(74 + abs(k) * (CASE WHEN k < 0 THEN 36 ELSE 190 END - 74)), round(76 + abs(k) * (CASE WHEN k < 0 THEN 98 ELSE 84 END - 76)), round(82 + abs(k) * (CASE WHEN k < 0 THEN 180 ELSE 30 END - 82))), t.x, t.y\n  FROM rooms JOIN room_tiles t USING (room) WHERE k IS NOT NULL),\npaths AS (\n  SELECT n, format('<path fill=\"%s\" d=\"%s\"/>', fill, string_agg(format('M%s %sh%sv1h-%sz', x, y, w, w), '')) AS svg\n  FROM (SELECT n, fill, y, min(x) AS x, count(*) AS w\n        FROM (SELECT *, x - row_number() OVER (PARTITION BY n, fill, y ORDER BY x) AS run FROM shapes) s GROUP BY n, fill, y, run) r\n  GROUP BY n, fill),\nlabels AS (\n  SELECT true AS inside, cx AS x, cy AS y, regexp_replace(initcap(place), '^(Upstairs|Downstairs) ', '') AS place, tempc, hum FROM rooms\n  UNION ALL\n  SELECT false, x, y, place, tempc, hum FROM sensors WHERE room IS NULL),\nparts AS (\n  SELECT n, svg FROM paths\n  UNION ALL\n  SELECT 3, CASE WHEN lit THEN format('<circle cx=\"%s\" cy=\"%s\" r=\"1.3\" fill=\"rgb(255,210,90)\" opacity=\".3\" stroke=\"none\"/><circle cx=\"%s\" cy=\"%s\" r=\".55\" fill=\"rgb(255,210,90)\" stroke=\"none\"/>', x, y, x, y)\n                 ELSE format('<circle cx=\"%s\" cy=\"%s\" r=\".35\" fill=\"none\" stroke=\"rgb(165,168,175)\" stroke-width=\".12\"/>', x, y) END FROM lights\n  UNION ALL\n  SELECT 4, format('<text x=\"%s\" y=\"%s\" font-size=\".95\">%s</text>', x, y - CASE WHEN inside THEN 1.2 ELSE 0.5 END, place)\n         || CASE WHEN inside THEN format('<text x=\"%s\" y=\"%s\" font-size=\"1.8\" font-weight=\"600\">%s</text><text x=\"%s\" y=\"%s\" font-size=\".95\">%s</text>',\n                                         x, y + 0.6, c, x, y + 1.9, h)\n                 ELSE format('<text x=\"%s\" y=\"%s\" font-size=\"1.2\" font-weight=\"600\">%s</text>', x, y + 0.8, c) END\n  FROM (SELECT *, coalesce(to_char(tempc, 'FM990.0') || '°', '–') AS c, coalesce(round(hum) || ' %', '') AS h FROM labels) l)\nSELECT 'data:image/svg+xml;charset=utf-8,' || replace(replace(replace(replace(format(\n         '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 -2 %s %s\"><g shape-rendering=\"crispEdges\">%s</g><g font-family=\"sans-serif\" text-anchor=\"middle\" fill=\"white\" stroke=\"rgb(20,20,24)\" stroke-width=\".25\" paint-order=\"stroke\">%s</g></svg>',\n         (SELECT (grid->>'width')::int FROM plan),\n         (SELECT greatest((grid->>'height')::int, (SELECT max(y) + 2.5 FROM sensors)) + 2.5 FROM plan),\n         string_agg(svg, '' ORDER BY n) FILTER (WHERE n < 3), string_agg(svg, '' ORDER BY n) FILTER (WHERE n > 2)),\n       '%', '%25'), '<', '%3C'), '>', '%3E'), '\"', '%22') AS svg\nFROM parts",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {}
+    },
+    "overrides": []
+   },
+   "options": {
+    "inlineEditing": false,
+    "showAdvancedTypes": true,
+    "panZoom": false,
+    "root": {
+     "type": "frame",
+     "name": "root",
+     "background": {
+      "color": {
+       "fixed": "transparent"
+      }
+     },
+     "border": {
+      "color": {
+       "fixed": "transparent"
+      }
+     },
+     "constraint": {
+      "horizontal": "left",
+      "vertical": "top"
+     },
+     "placement": {
+      "left": 0,
+      "top": 0
+     },
+     "elements": [
+      {
+       "type": "rectangle",
+       "name": "picture",
+       "config": {
+        "text": {
+         "fixed": ""
+        }
+       },
+       "border": {
+        "color": {
+         "fixed": "transparent"
+        }
+       },
+       "links": [],
+       "background": {
+        "color": {
+         "fixed": "transparent"
+        },
+        "image": {
+         "mode": "field",
+         "field": "svg",
+         "fixed": ""
+        },
+        "size": "fill"
+       },
+       "constraint": {
+        "horizontal": "scale",
+        "vertical": "scale"
+       },
+       "placement": {
+        "left": 0,
+        "right": 0,
+        "top": 0,
+        "bottom": 0
+       }
+      }
+     ]
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Temperature where each sensor is and humidity indoors, at the end of the dashboard's time range, so moving the range shows an earlier moment. Rooms turn blue below 22.5 °C and orange above it. Yellow dots are lights that are on, rings are lights that are off; rooms without a sensor stay grey. The layout comes from homectl.",
+   "id": 3,
+   "gridPos": {
+    "h": 20,
+    "w": 12,
+    "x": 12,
+    "y": 1
+   }
+  },
+  {
+   "type": "row",
+   "title": "Now",
+   "collapsed": false,
+   "id": 4,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 21
    },
    "panels": []
   },
@@ -134,12 +347,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 2,
+   "id": 5,
    "gridPos": {
     "h": 4,
     "w": 16,
     "x": 0,
-    "y": 1
+    "y": 22
    }
   },
   {
@@ -199,12 +412,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 3,
+   "id": 6,
    "gridPos": {
     "h": 4,
     "w": 4,
     "x": 16,
-    "y": 1
+    "y": 22
    }
   },
   {
@@ -272,24 +485,24 @@
     "uid": "tsdb"
    },
    "description": "Average of the indoor sensors; 30–60 % is comfortable.",
-   "id": 4,
+   "id": 7,
    "gridPos": {
     "h": 4,
     "w": 4,
     "x": 20,
-    "y": 1
+    "y": 22
    }
   },
   {
    "type": "row",
    "title": "Indoors",
    "collapsed": false,
-   "id": 5,
+   "id": 8,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 5
+    "y": 26
    },
    "panels": []
   },
@@ -465,12 +678,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 6,
+   "id": 9,
    "gridPos": {
     "h": 9,
     "w": 16,
     "x": 0,
-    "y": 6
+    "y": 27
    }
   },
   {
@@ -550,12 +763,12 @@
      }
     }
    ],
-   "id": 7,
+   "id": 10,
    "gridPos": {
     "h": 9,
     "w": 8,
     "x": 16,
-    "y": 6
+    "y": 27
    }
   },
   {
@@ -726,12 +939,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 8,
+   "id": 11,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 15
+    "y": 36
    }
   },
   {
@@ -815,12 +1028,132 @@
     "uid": "tsdb"
    },
    "description": "What outdoor air becomes once warmed indoors: when this is low, ventilation dries the house out and a humidifier helps.",
-   "id": 9,
+   "id": 12,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 15
+    "y": 36
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Bathroom drying time after a shower",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND $__timeFilter(time) GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND $__timeFilter(time)\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\n\n, dry AS MATERIALIZED (\nWITH around AS MATERIALIZED (\n  SELECT s.time, s.until, h.time AS t, h.hum\n  FROM (SELECT *, lead(time) OVER (ORDER BY time) AS next FROM showers) s\n  CROSS JOIN LATERAL generate_series(s.time - interval '40 minutes', least(s.until + interval '4 hours', s.next),\n                                     interval '1 minute') m(time)\n  JOIN humidity h ON h.time = m.time),\nlevels AS (\n  SELECT time, max(hum) FILTER (WHERE t BETWEEN time AND until + interval '10 minutes') AS peak,\n         percentile_cont(0.5) WITHIN GROUP (ORDER BY hum) FILTER (WHERE t <= time - interval '10 minutes') AS before\n  FROM around GROUP BY 1)\nSELECT time, extract(epoch FROM min(t) - until)::double precision / 60 AS minutes\nFROM around JOIN levels USING (time)\nWHERE t > until AND peak - before >= 10 AND hum <= before + 0.2 * (peak - before)\nGROUP BY time, until)\nSELECT time, minutes AS \"Shower\", NULL::double precision AS \"Monthly median\" FROM dry\nUNION ALL\nSELECT to_timestamp(avg(extract(epoch FROM time))), NULL, percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes)\nFROM dry GROUP BY date_trunc('month', time, 'Europe/Helsinki') ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "lineInterpolation": "smooth",
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": 3600000
+     },
+     "unit": "suffix: min",
+     "decimals": 0,
+     "min": 0,
+     "max": 120,
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Shower"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Monthly median"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Shower"
+      },
+      "properties": [
+       {
+        "id": "custom.drawStyle",
+        "value": "points"
+       },
+       {
+        "id": "custom.pointSize",
+        "value": 4
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Minutes from the end of an upstairs shower until 80 % of the added humidity is gone. A lasting rise means weaker ventilation: a dirty valve or filter, or a fan problem. Showers that took over two hours are cut off.",
+   "timeFrom": "1y",
+   "id": 13,
+   "gridPos": {
+    "h": 8,
+    "w": 24,
+    "x": 0,
+    "y": 44
    }
   },
   {
@@ -916,24 +1249,24 @@
     "uid": "tsdb"
    },
    "description": "From MELCloud every 15 minutes, daily means before 2027. The room temperature is measured at the indoor unit, near the ceiling. The target shows only while the unit is on.",
-   "id": 10,
+   "id": 14,
    "gridPos": {
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 23
+    "y": 52
    }
   },
   {
    "type": "row",
    "title": "Outdoors",
    "collapsed": false,
-   "id": 11,
+   "id": 15,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 30
+    "y": 59
    },
    "panels": []
   },
@@ -1094,12 +1427,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 12,
+   "id": 16,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 31
+    "y": 60
    }
   },
   {
@@ -1207,24 +1540,24 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 13,
+   "id": 17,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 31
+    "y": 60
    }
   },
   {
    "type": "row",
    "title": "Weather (FMI)",
    "collapsed": false,
-   "id": 14,
+   "id": 18,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 39
+    "y": 68
    },
    "panels": []
   },
@@ -1301,12 +1634,12 @@
     "uid": "tsdb"
    },
    "description": "The Finnish Meteorological Institute's forecast for home, updated hourly.",
-   "id": 15,
+   "id": 19,
    "gridPos": {
     "h": 7,
     "w": 16,
     "x": 0,
-    "y": 40
+    "y": 69
    }
   },
   {
@@ -1365,12 +1698,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 16,
+   "id": 20,
    "gridPos": {
     "h": 7,
     "w": 8,
     "x": 16,
-    "y": 40
+    "y": 69
    }
   },
   {
@@ -1478,12 +1811,12 @@
     "uid": "tsdb"
    },
    "description": "The front-yard SwitchBot next to the nearest official station, about 4 km away. Sun on the sensor shows up as afternoon peaks.",
-   "id": 17,
+   "id": 21,
    "gridPos": {
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 47
+    "y": 76
    }
   },
   {
@@ -1579,12 +1912,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 18,
+   "id": 22,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 12,
-    "y": 47
+    "y": 76
    }
   },
   {
@@ -1651,12 +1984,12 @@
     "uid": "tsdb"
    },
    "description": "Hourly precipitation at the station.",
-   "id": 19,
+   "id": 23,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 47
+    "y": 76
    }
   }
  ]

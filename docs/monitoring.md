@@ -206,6 +206,22 @@ TimescaleDB holds the house's time series. It replaced InfluxDB on 2026-10-31: t
 - **Grafana** queries it as `grafana_ro` through the provisioned datasource `tsdb` ("TimescaleDB tsdb", key
   `tsdb-datasource.yaml` in `grafana/grafana-datasources.sops.yaml`). The database's `Europe/Helsinki` timezone
   applies to its sessions; `$__timeFilter` passes UTC instants, so only truncation depends on it.
+- **Floorplan:** view `floorplan` reads homectl's floorplans live through `postgres_fdw` (role `tsdb` maps to
+  `grafana_ro` on `postgres-ha`), so the Climate dashboard can draw the layout without it being in this repository.
+  It needs a password, so it is not in `schema.sql`. To recreate it, as `postgres` in `tsdb`:
+
+  ```sql
+  CREATE EXTENSION postgres_fdw;
+  CREATE SERVER homectl FOREIGN DATA WRAPPER postgres_fdw
+    OPTIONS (host 'postgres-ha-rw.default.svc', dbname 'homectl', connect_timeout '5');
+  GRANT USAGE ON FOREIGN SERVER homectl TO tsdb;
+  CREATE USER MAPPING FOR tsdb SERVER homectl OPTIONS (user 'grafana_ro', password '...');
+  SET ROLE tsdb;
+  CREATE SCHEMA homectl;
+  CREATE FOREIGN TABLE homectl.floorplans (id text, name text, grid_data text, sort_order integer)
+    SERVER homectl OPTIONS (schema_name 'public');
+  CREATE VIEW public.floorplan AS SELECT id, name, grid_data::jsonb AS grid, sort_order FROM homectl.floorplans;
+  ```
 - **Backup:** the `tsdb-dump` CronJob (02:47 Helsinki, [tsdb-dump.sh](/apps/tsdb/tsdb-dump.sh)) writes the
   `tsdb-dumps` volume for the NAS's Hyper Backup to version. `latest/` is a `pg_dump -Fd` dump plus the roles,
   with each table's data in `data/<schema>.<table>.dat.zst` and `manifest.tsv` mapping pg_dump's dumpIds to those

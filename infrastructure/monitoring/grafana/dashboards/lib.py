@@ -288,6 +288,21 @@ def logs(title, targets, **kw):
     return p
 
 
+def picture(title, targets, field, **kw):
+    """A canvas filled by one image, whose URL is the text column `field`."""
+    p = _panel("canvas", title, targets, **kw)
+    none = {"color": {"fixed": "transparent"}}
+    p["options"] = {"inlineEditing": False, "showAdvancedTypes": True, "panZoom": False, "root": {
+        "type": "frame", "name": "root", "background": none, "border": none,
+        "constraint": {"horizontal": "left", "vertical": "top"}, "placement": {"left": 0, "top": 0},
+        "elements": [{
+            "type": "rectangle", "name": "picture", "config": {"text": {"fixed": ""}}, "border": none, "links": [],
+            "background": {**none, "image": {"mode": "field", "field": field, "fixed": ""}, "size": "fill"},
+            "constraint": {"horizontal": "scale", "vertical": "scale"},
+            "placement": {"left": 0, "right": 0, "top": 0, "bottom": 0}}]}}
+    return p
+
+
 def text(title, content, mode="markdown"):
     return {"type": "text", "title": title, "options": {"mode": mode, "content": content.strip()},
             "transparent": True}

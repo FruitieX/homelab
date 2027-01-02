@@ -777,6 +777,21 @@
         }
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Car heater"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#e66767"
+        }
+       }
+      ]
      }
     ]
    },
@@ -1025,6 +1040,21 @@
         }
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Car heater"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#e66767"
+        }
+       }
+      ]
      }
     ]
    },
@@ -1199,6 +1229,21 @@
         "value": {
          "mode": "fixed",
          "fixedColor": "#9085e9"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Car heater"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#e66767"
         }
        }
       ]
@@ -1393,6 +1438,21 @@
         }
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Car heater"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#e66767"
+        }
+       }
+      ]
      }
     ]
    },
@@ -1526,15 +1586,486 @@
    }
   },
   {
-   "type": "row",
-   "title": "Whole house electricity (Datahub)",
-   "collapsed": false,
+   "type": "timeseries",
+   "title": "Fridge: power and temperature",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, avg(raw_19) / 10 AS \"Power\", avg(tempc) AS \"Temperature\"\nFROM mqtt_consumer\nWHERE $__timeFilter(time) AND ((integration_id = 'tuya' AND name = 'Fridge' AND raw_19 IS NOT NULL)\n                          OR (device_id = 'C76A0306280B' AND tempc IS NOT NULL))\nGROUP BY 1 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "lineInterpolation": "smooth",
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": 3600000
+     },
+     "unit": "watt",
+     "decimals": 0,
+     "min": 0,
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Power"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3987e5"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Temperature"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#7d7d7d"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Temperature"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "celsius"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "min",
+        "value": null
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Daily means. More power at the same temperature means a worn seal or compressor, a dusty condenser or a warmer room; more power and a colder inside means the setting was changed.",
+   "timeFrom": "1y",
    "id": 19,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 41
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Freezer: power and temperature",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, avg(raw_19) / 10 AS \"Power\", avg(tempc) AS \"Temperature\"\nFROM mqtt_consumer\nWHERE $__timeFilter(time) AND ((integration_id = 'tuya' AND name = 'Freezer' AND raw_19 IS NOT NULL)\n                          OR (device_id = 'D43535302778' AND tempc IS NOT NULL))\nGROUP BY 1 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "lineInterpolation": "smooth",
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": 3600000
+     },
+     "unit": "watt",
+     "decimals": 0,
+     "min": 0,
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Power"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#d95926"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Temperature"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#7d7d7d"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Temperature"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "celsius"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "min",
+        "value": null
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Daily means. More power at the same temperature means a worn seal or compressor, a dusty condenser or a warmer room; more power and a colder inside means the setting was changed.",
+   "timeFrom": "1y",
+   "id": 20,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 41
+   }
+  },
+  {
+   "type": "row",
+   "title": "Car heater",
+   "collapsed": false,
+   "id": 21,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 41
+    "y": 49
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Car heater per day",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT time, kwh AS \"Energy\" FROM (\nSELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, count(*) / 60.0 AS hours, sum(w) / 60000 AS kwh\nFROM (SELECT time_bucket('1 minute', time) AS time, avg(raw_19) / 10 AS w FROM mqtt_consumer\n      WHERE integration_id = 'tuya' AND name = 'Car heater' AND raw_19 IS NOT NULL AND $__timeFilter(time) GROUP BY 1) m\nWHERE w > 100 GROUP BY 1 ORDER BY 1) c",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, avg(value) AS \"Outdoors\" FROM fmi_daily WHERE param = 'tday' AND $__timeFilter(time) GROUP BY 1 ORDER BY 1",
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "lineInterpolation": "smooth",
+      "showPoints": "never",
+      "spanNulls": true,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "axisBorderShow": false,
+      "barAlignment": -1,
+      "thresholdsStyle": {
+       "mode": "off"
+      },
+      "insertNulls": 3600000
+     },
+     "unit": "kwatth",
+     "decimals": 1,
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Energy"
+      },
+      "properties": [
+       {
+        "id": "custom.drawStyle",
+        "value": "bars"
+       },
+       {
+        "id": "custom.fillOpacity",
+        "value": 80
+       },
+       {
+        "id": "custom.lineWidth",
+        "value": 1
+       },
+       {
+        "id": "min",
+        "value": 0
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#e66767"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Outdoors"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "celsius"
+       },
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#7d7d7d"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true,
+     "calcs": []
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Engine block heater, with the day's mean temperature at the FMI station.",
+   "timeFrom": "120d",
+   "id": 22,
+   "gridPos": {
+    "h": 8,
+    "w": 14,
+    "x": 0,
+    "y": 50
+   }
+  },
+  {
+   "type": "barchart",
+   "title": "Car heater time by outdoor temperature",
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "tsdb"
+     },
+     "rawSql": "SELECT (floor(f.t / 5) * 5)::int || ' to ' || (floor(f.t / 5) * 5 + 5)::int || ' °C' AS \"Outdoor\",\n       avg(c.hours) * 60 AS \"Minutes per day used\"\nFROM (\nSELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, count(*) / 60.0 AS hours, sum(w) / 60000 AS kwh\nFROM (SELECT time_bucket('1 minute', time) AS time, avg(raw_19) / 10 AS w FROM mqtt_consumer\n      WHERE integration_id = 'tuya' AND name = 'Car heater' AND raw_19 IS NOT NULL AND time > now() - interval '2 years' GROUP BY 1) m\nWHERE w > 100 GROUP BY 1 ORDER BY 1) c\nJOIN (SELECT time_bucket('1 day', time, 'Europe/Helsinki') AS time, avg(value) AS t FROM fmi_daily\n      WHERE param = 'tday' AND time > now() - interval '2 years' GROUP BY 1) f USING (time)\nGROUP BY floor(f.t / 5) ORDER BY floor(f.t / 5)",
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0,
+      "gradientMode": "none",
+      "axisBorderShow": false
+     },
+     "unit": "suffix: min",
+     "decimals": 0,
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#e66767"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "vertical",
+    "showValue": "auto",
+    "stacking": "none",
+    "groupWidth": 0.82,
+    "barWidth": 0.9,
+    "barRadius": 0.1,
+    "xTickLabelRotation": 0,
+    "xTickLabelSpacing": 0,
+    "legend": {
+     "showLegend": false,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    },
+    "xField": "Outdoor"
+   },
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "tsdb"
+   },
+   "description": "Mean over the days it was used, last two years.",
+   "id": 23,
+   "gridPos": {
+    "h": 8,
+    "w": 10,
+    "x": 14,
+    "y": 50
+   }
+  },
+  {
+   "type": "row",
+   "title": "Whole house electricity (Datahub)",
+   "collapsed": false,
+   "id": 24,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 58
    },
    "panels": []
   },
@@ -1595,12 +2126,12 @@
     "uid": "tsdb"
    },
    "description": "From Fingrid Datahub exports, imported with scripts/datahub-import.py. Datahub data arrives 1–2 days late and only when imported.",
-   "id": 20,
+   "id": 25,
    "gridPos": {
     "h": 6,
     "w": 4,
     "x": 0,
-    "y": 42
+    "y": 59
    }
   },
   {
@@ -1660,12 +2191,12 @@
     "uid": "tsdb"
    },
    "description": "What the 2021–2024 house would have used in the same weather: 19.9 kWh/day plus 1.86 kWh for each degree the daily mean is below 10.5 °C.",
-   "id": 21,
+   "id": 26,
    "gridPos": {
     "h": 6,
     "w": 4,
     "x": 4,
-    "y": 42
+    "y": 59
    }
   },
   {
@@ -1794,12 +2325,12 @@
    },
    "description": "Bars: the house's metered use. Line: what the weather model expects.",
    "timeFrom": "1y",
-   "id": 22,
+   "id": 27,
    "gridPos": {
     "h": 6,
     "w": 16,
     "x": 8,
-    "y": 42
+    "y": 59
    }
   },
   {
@@ -1880,12 +2411,12 @@
    },
    "description": "Above 100 % means more electricity than the 2021–2024 house used in the same weather: a new always-on load, the electric heater, or a less efficient heat pump.",
    "timeFrom": "6y",
-   "id": 23,
+   "id": 28,
    "gridPos": {
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 48
+    "y": 65
    }
   },
   {
@@ -1953,12 +2484,12 @@
    },
    "description": "Median hourly use between 02 and 05, per week. In summer this is the always-on load (fridge, freezer, network, homelab, ventilation).",
    "timeFrom": "6y",
-   "id": 24,
+   "id": 29,
    "gridPos": {
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 48
+    "y": 65
    }
   },
   {
@@ -2148,12 +2679,12 @@
    },
    "description": "Per day, for days with imported Datahub data. The last two are the house meter minus the heat pump, the plugs, the lights and the sauna. Always on is the level of the day's quietest hours (homelab, network, standby); other is what comes on top (cooking, laundry, TV). Heat pump history starts 2026-10-27.",
    "timeFrom": "90d",
-   "id": 25,
+   "id": 30,
    "gridPos": {
     "h": 9,
     "w": 24,
     "x": 0,
-    "y": 56
+    "y": 73
    }
   },
   {
@@ -2253,12 +2784,12 @@
     "uid": "prometheus"
    },
    "description": "Rough: hosts with a power sensor are chip power + 10 % + 10 W for the rest of the machine. mulberry, the NAS and the network gear are fixed guesses. Part of \"Always on, not measured\".",
-   "id": 26,
+   "id": 31,
    "gridPos": {
     "h": 8,
     "w": 24,
     "x": 0,
-    "y": 65
+    "y": 82
    }
   },
   {
@@ -2326,12 +2857,12 @@
    },
    "description": "Hourly metered use at that hour's spot price incl. VAT, also for months when the contract was something else. Without margin, transfer and electricity tax.",
    "timeFrom": "6y",
-   "id": 27,
+   "id": 32,
    "gridPos": {
     "h": 9,
     "w": 12,
     "x": 0,
-    "y": 73
+    "y": 90
    }
   },
   {
@@ -2381,12 +2912,12 @@
     "uid": "tsdb"
    },
    "description": "Mean kWh per day by outdoor temperature. Read across a row: a rise means the house uses more in the same weather. Bands with few days are noisy.",
-   "id": 28,
+   "id": 33,
    "gridPos": {
     "h": 9,
     "w": 12,
     "x": 12,
-    "y": 73
+    "y": 90
    }
   },
   {
@@ -2449,12 +2980,12 @@
     "uid": "tsdb"
    },
    "description": "Estimated from on-time and brightness, standby included. Hue watts are Powercalc's measurements; light strips, GX53, LIFX and Twinkly are guesses (docs/monitoring.md).",
-   "id": 29,
+   "id": 34,
    "gridPos": {
     "h": 10,
     "w": 12,
     "x": 0,
-    "y": 82
+    "y": 99
    }
   },
   {
@@ -2521,12 +3052,12 @@
    },
    "description": "Counted from the upstairs bathroom warming up, since September 2024. Before that, from evening peaks in the house meter, where the heat pump's electric heater adds false ones in hard frost.",
    "timeFrom": "6y",
-   "id": 30,
+   "id": 35,
    "gridPos": {
     "h": 10,
     "w": 12,
     "x": 12,
-    "y": 82
+    "y": 99
    }
   },
   {
@@ -2654,24 +3185,24 @@
    },
    "description": "The unit's own energy report from MELCloud, since July 2022, in steps of 0.1 kWh.",
    "timeFrom": "5y",
-   "id": 31,
+   "id": 36,
    "gridPos": {
     "h": 8,
     "w": 24,
     "x": 0,
-    "y": 92
+    "y": 109
    }
   },
   {
    "type": "row",
    "title": "Finnish grid (Fingrid)",
    "collapsed": false,
-   "id": 32,
+   "id": 37,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 100
+    "y": 117
    },
    "panels": []
   },
@@ -2740,12 +3271,12 @@
     "uid": "tsdb"
    },
    "description": "Grams of CO₂ per kWh of electricity consumed in Finland, including imports (Fingrid, 3 min).",
-   "id": 33,
+   "id": 38,
    "gridPos": {
     "h": 5,
     "w": 4,
     "x": 0,
-    "y": 101
+    "y": 118
    }
   },
   {
@@ -2880,12 +3411,12 @@
     "uid": "tsdb"
    },
    "description": "Fingrid's power system state and electricity shortage status.",
-   "id": 34,
+   "id": 39,
    "gridPos": {
     "h": 5,
     "w": 8,
     "x": 4,
-    "y": 101
+    "y": 118
    }
   },
   {
@@ -2945,12 +3476,12 @@
     "uid": "tsdb"
    },
    "description": "Metered use each hour times that hour's CO₂ intensity of consumption.",
-   "id": 35,
+   "id": 40,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 12,
-    "y": 101
+    "y": 118
    }
   },
   {
@@ -3010,12 +3541,12 @@
     "uid": "tsdb"
    },
    "description": "Positive: Finland imports electricity; negative: exports.",
-   "id": 36,
+   "id": 41,
    "gridPos": {
     "h": 5,
     "w": 6,
     "x": 18,
-    "y": 101
+    "y": 118
    }
   },
   {
@@ -3153,12 +3684,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "7d",
-   "id": 37,
+   "id": 42,
    "gridPos": {
     "h": 8,
     "w": 16,
     "x": 0,
-    "y": 106
+    "y": 123
    }
   },
   {
@@ -3255,12 +3786,12 @@
    },
    "description": "gCO₂/kWh. Consumed includes imports.",
    "timeFrom": "7d",
-   "id": 38,
+   "id": 43,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 16,
-    "y": 106
+    "y": 123
    }
   },
   {
@@ -3328,24 +3859,24 @@
    },
    "description": "The Finnish grid got much cleaner after Olkiluoto 3 and the wind build-out: similar use, a third of the emissions.",
    "timeFrom": "6y",
-   "id": 39,
+   "id": 44,
    "gridPos": {
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 114
+    "y": 131
    }
   },
   {
    "type": "row",
    "title": "Water",
    "collapsed": false,
-   "id": 40,
+   "id": 45,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 121
+    "y": 138
    },
    "panels": []
   },
@@ -3407,12 +3938,12 @@
     "uid": "tsdb"
    },
    "description": "The full meter reading: the camera's litres plus whole m³ counted since the last reading entered by hand (docs/monitoring.md).",
-   "id": 41,
+   "id": 46,
    "gridPos": {
     "h": 8,
     "w": 4,
     "x": 0,
-    "y": 122
+    "y": 139
    }
   },
   {
@@ -3478,12 +4009,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 42,
+   "id": 47,
    "gridPos": {
     "h": 8,
     "w": 8,
     "x": 4,
-    "y": 122
+    "y": 139
    }
   },
   {
@@ -3550,12 +4081,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "60d",
-   "id": 43,
+   "id": 48,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 12,
-    "y": 122
+    "y": 139
    }
   },
   {
@@ -3639,12 +4170,12 @@
    },
    "description": "Water used between 02:00 and 05:00. A few litres every night points at a running toilet or a dripping tap.",
    "timeFrom": "60d",
-   "id": 44,
+   "id": 49,
    "gridPos": {
     "h": 8,
     "w": 6,
     "x": 18,
-    "y": 122
+    "y": 139
    }
   },
   {
@@ -3656,7 +4187,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT count(*) / 30.0 AS \"Value\" FROM showers",
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT count(*) / 30.0 AS \"Value\" FROM showers",
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
@@ -3703,12 +4234,12 @@
     "uid": "tsdb"
    },
    "description": "Upstairs showers: a sharp rise in the bathroom's humidity while the water runs.",
-   "id": 45,
+   "id": 50,
    "gridPos": {
     "h": 4,
     "w": 6,
     "x": 0,
-    "y": 130
+    "y": 147
    }
   },
   {
@@ -3720,7 +4251,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes) AS \"Value\" FROM showers",
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY minutes) AS \"Value\" FROM showers",
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
@@ -3768,12 +4299,12 @@
     "uid": "tsdb"
    },
    "description": "Median minutes with the water running.",
-   "id": 46,
+   "id": 51,
    "gridPos": {
     "h": 4,
     "w": 6,
     "x": 6,
-    "y": 130
+    "y": 147
    }
   },
   {
@@ -3785,7 +4316,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT avg(litres) AS \"Value\" FROM showers",
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT avg(litres) AS \"Value\" FROM showers",
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
@@ -3832,12 +4363,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 47,
+   "id": 52,
    "gridPos": {
     "h": 4,
     "w": 6,
     "x": 12,
-    "y": 130
+    "y": 147
    }
   },
   {
@@ -3849,7 +4380,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT 100 * sum(litres) / (SELECT sum(\"Value\") FROM (\nSELECT time_bucket('1 hour', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w) AS \"Value\" FROM showers",
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND time > now() - interval '30 days' GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT 100 * sum(litres) / (SELECT sum(\"Value\") FROM (\nSELECT time_bucket('1 hour', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND time > now() - interval '30 days'\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w) AS \"Value\" FROM showers",
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
@@ -3896,12 +4427,12 @@
     "type": "grafana-postgresql-datasource",
     "uid": "tsdb"
    },
-   "id": 48,
+   "id": 53,
    "gridPos": {
     "h": 4,
     "w": 6,
     "x": 18,
-    "y": 130
+    "y": 147
    }
   },
   {
@@ -3913,7 +4444,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND $__timeFilter(time) GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND $__timeFilter(time)\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT time, minutes AS \"Value\" FROM showers ORDER BY 1",
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND $__timeFilter(time) GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND $__timeFilter(time)\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\nSELECT time, minutes AS \"Value\" FROM showers ORDER BY 1",
      "format": "time_series",
      "rawQuery": true,
      "editorMode": "code",
@@ -3969,12 +4500,12 @@
    },
    "description": "One dot per upstairs shower, from the water meter. Other water use at the same time is included. Pauses under 10 minutes count as the same shower.",
    "timeFrom": "90d",
-   "id": 49,
+   "id": 54,
    "gridPos": {
     "h": 8,
     "w": 14,
     "x": 0,
-    "y": 134
+    "y": 151
    }
   },
   {
@@ -3986,7 +4517,7 @@
       "type": "grafana-postgresql-datasource",
       "uid": "tsdb"
      },
-     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND $__timeFilter(time) GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND $__timeFilter(time)\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\n\nSELECT time_bucket('1 month', time, 'Europe/Helsinki') AS time, count(*) AS \"Value\" FROM showers GROUP BY 1 ORDER BY 1",
+     "rawSql": "WITH humidity AS (\n  SELECT time_bucket('1 minute', time) AS time, avg(hum) AS hum FROM mqtt_consumer\n  WHERE device_id = 'D83431306571' AND hum IS NOT NULL AND $__timeFilter(time) GROUP BY 1),\nrises AS (\n  SELECT time, time - lag(time) OVER (ORDER BY time) > interval '25 minutes' AS fresh FROM (\n    SELECT time, hum - min(hum) OVER (ORDER BY time RANGE BETWEEN interval '10 minutes' PRECEDING AND CURRENT ROW) AS rise\n    FROM humidity) r\n  WHERE rise >= 12),\njumps AS (\n  SELECT min(time) - interval '12 minutes' AS since, max(time) AS until\n  FROM (SELECT time, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM rises) r GROUP BY n),\nflowing AS (\n  SELECT time, \"Value\" AS l, time - lag(time) OVER (ORDER BY time) > interval '2 minutes' AS fresh\n  FROM (\nSELECT time_bucket('1 minute', time) AS time, sum(rate) AS \"Value\"\nFROM mqtt_consumer\nWHERE integration_id IS NULL AND device_id IS NULL AND name = 'watermeter' AND $__timeFilter(time)\n  AND rate > -20 AND rate < 20\nGROUP BY 1 ORDER BY 1) w WHERE \"Value\" >= 3),\nflows AS (\n  SELECT min(time) AS time, max(time) AS until, count(*) AS minutes, sum(l) AS litres\n  FROM (SELECT time, l, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n FROM flowing) f\n  GROUP BY n HAVING count(*) >= 3),\nmatched AS (\n  SELECT DISTINCT ON (f.time) f.*, j.since\n  FROM flows f JOIN jumps j ON f.until >= j.since AND f.time <= j.until ORDER BY f.time, j.since),\nshowers AS (\n  SELECT min(time) AS time, max(until) AS until, sum(minutes)::double precision AS minutes, sum(litres) AS litres\n  FROM (SELECT time, until, minutes, litres, count(*) FILTER (WHERE fresh) OVER (ORDER BY time) AS n\n        FROM (SELECT *, since > lag(since) OVER w OR time - lag(until) OVER w >= interval '10 minutes' AS fresh\n              FROM matched WINDOW w AS (ORDER BY time)) f) m\n  GROUP BY n)\n\nSELECT time_bucket('1 month', time, 'Europe/Helsinki') AS time, count(*) AS \"Value\" FROM showers GROUP BY 1 ORDER BY 1",
      "format": "time_series",
      "rawQuery": true,
      "editorMode": "code",
@@ -4040,12 +4571,12 @@
     "uid": "tsdb"
    },
    "timeFrom": "1y",
-   "id": 50,
+   "id": 55,
    "gridPos": {
     "h": 8,
     "w": 10,
     "x": 14,
-    "y": 134
+    "y": 151
    }
   }
  ]
