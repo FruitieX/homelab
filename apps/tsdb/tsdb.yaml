@@ -16,7 +16,7 @@ spec:
   instances: 1
   # CloudNativePG's PostgreSQL 18 image plus TimescaleDB (TSL), built from
   # images/postgresql-timescaledb by .github/workflows/tsdb-image.yaml.
-  imageName: ghcr.io/fruitiex/postgresql-timescaledb:18@sha256:7b469c2b820dbdc3826c86a0d32a88be18d97f85a9d3e08c325c9516d34c65ab
+  imageName: ghcr.io/fruitiex/postgresql-timescaledb:18@sha256:c74865635a0526c1e070ae97d5140e4a70fbead6d3a1ecc6b4666bb9f2430c15
   priorityClassName: homelab-home
   smartShutdownTimeout: 10
   # A single instance with a PodDisruptionBudget would block every node
