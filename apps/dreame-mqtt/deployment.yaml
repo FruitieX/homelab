@@ -35,7 +35,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: dreame-mqtt
-          image: ghcr.io/fruitiex/dreame-mqtt:main@sha256:163c509d8a2e20f8c26387774a4a63cd32a23d36bb439d26430ae76734287bd6
+          image: ghcr.io/fruitiex/dreame-mqtt:main@sha256:d44142280f268326523c7d41b334607c66385204ec1f8f6742aaf28cd806da11
           env:
             - name: MQTT_HOST
               value: mqtt
