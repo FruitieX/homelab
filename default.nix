@@ -1,8 +1,8 @@
 { pkgs ? import (fetchTarball {
-    # nixos-unstable, 2026-12-26. Keep kubectl and talosctl within one
+    # nixos-unstable, 2026-12-31. Keep kubectl and talosctl within one
     # minor of the cluster as the upgrade plans roll out.
-    url = "https://github.com/NixOS/nixpkgs/archive/cdaea047fcab9e534ffff5011e32872ec500665d.tar.gz";
-    sha256 = "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=";
+    url = "https://github.com/NixOS/nixpkgs/archive/11059ad89cac3bcc4be50a035eeceb52e0545eec.tar.gz";
+    sha256 = "sha256-TbqgSnCgbXo0j6r/7eFWSHj5cYQFL4CGfG7kNivfRgU=";
   }) {}
 }:
 pkgs.mkShell {
