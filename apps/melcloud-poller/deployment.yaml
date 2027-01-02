@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: melcloud-poller
-          image: ghcr.io/fruitiex/melcloud-poller:main@sha256:bb149d25285d348ce323de4aa9d1ea6ea1a66e57de1a437be38cf22a653a969e
+          image: ghcr.io/fruitiex/melcloud-poller:main@sha256:a9efa9a38fe27193a71a4348708b70f1e96565c8e2092518f1410f0926e06f05
           env:
             - name: TIMEZONE
               value: Europe/Helsinki
