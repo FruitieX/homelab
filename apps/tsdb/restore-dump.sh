@@ -13,7 +13,8 @@
 #   --no-verify  skip checking the data files against manifest.tsv
 #
 # It rebuilds the pg_dump directory in a temporary directory (toc.dat plus
-# <dumpId>.dat.zst symlinks to the data files) and follows TimescaleDB's
+# <dumpId>.dat.zst copies, since pg_restore rejects symlinks). Set TMPDIR
+# to a volume with room for the compressed dump. It follows TimescaleDB's
 # restore procedure: CREATE EXTENSION, timescaledb_pre_restore(), pg_restore,
 # timescaledb_post_restore(), ANALYZE.
 set -euo pipefail
@@ -42,11 +43,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp "$src/toc.dat" "$tmp/toc.dat"
 while IFS=$'\t' read -r id file _; do
-  ln -s "$src/data/$file" "$tmp/$id.dat.zst"
+  cp "$src/data/$file" "$tmp/$id.dat.zst"
 done < "$src/manifest.tsv"
 if (( verify )); then
   echo "verifying $(wc -l < "$src/manifest.tsv") data files"
-  awk -F'\t' '{ print $3 "  " $2 }' "$src/manifest.tsv" | (cd "$src/data" && sha256sum --quiet -c -)
+  awk -F'\t' '{ print $3 "  " $1 ".dat.zst" }' "$src/manifest.tsv" | (cd "$tmp" && sha256sum --quiet -c -)
 fi
 pg_restore -l "$tmp" > /dev/null
 
